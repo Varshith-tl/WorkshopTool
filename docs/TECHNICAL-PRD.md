@@ -210,7 +210,8 @@ Research output is **editable**. The business workflow is "AI *and consultant* p
 | `pain_points` | `participant_id`, `text`, `category`, `source` (`pre_gate` \| `floating`), `created_at` |
 | `polls`, `poll_options`, `poll_votes` | Facilitator-run live polls |
 | `questions` | Participant Q&A. `text`, `status` (`open` \| `answered` \| `dismissed`) |
-| `exercises`, `exercise_submissions` | Google AI lab (§10) |
+| `exercises` | Guided Google AI exercise definitions: task, suggested prompts, target Google surface, deep link |
+| `exercise_submissions` | Participant reflections and takeaways per exercise. Feeds the opportunity pipeline |
 
 `pain_points.category` is an enum reflecting the five submission types the product asks for: `pain_point`, `manual_process`, `repetitive_work`, `department_challenge`, `ai_opportunity`.
 
@@ -337,16 +338,20 @@ Cost: a full HTML blob per version, a few hundred KB, perhaps thirty versions pe
 
 ## 10. Google AI Lab
 
-Participants use Gemini directly during the session: exploring capabilities, experimenting with prompts, comparing outputs, and building simple assistants. Facilitators choose which exercises are active.
+Participants get hands-on with Google AI by using **the real Google products, signed in as themselves** — Gemini and AI Studio in their own browser tab. The platform does not proxy prompts to Gemini on their behalf.
 
-This subsystem sends participant-authored prompts to Gemini **under Tilicho's API credentials, from inside a customer's building.** It therefore carries controls the rest of the platform does not need:
+This is a deliberate architectural decision, not a limitation. Proxying participant prompts would mean sending arbitrary, potentially confidential text to Gemini under Tilicho's API credentials from inside a customer's building — which drags in per-participant rate limiting, a per-workshop spend cap, and a prompt-retention agreement negotiated before every engagement. All of that disappears when participants use their own accounts, and the experience is *better*: they leave having used the actual product, on their own login, in a way they can repeat on Monday.
 
-- **Per-participant rate limiting**, enforced server-side.
-- **A spend cap per workshop**, with a facilitator-visible indicator and a hard stop.
-- **Prompt and response retention rules agreed with the customer before the session**, surfaced in workspace configuration — participant prompts may contain confidential business information.
-- **Input and output logging scoped to `workspace_id`**, subject to the retention setting.
+What the platform provides:
 
-Without these, the first enterprise security review is a blocker. They are a requirement of this phase, not a hardening pass afterwards.
+- **Exercise definitions**, authored per workshop and chosen by the facilitator — the task, the suggested prompts, the Google surface to use, and what to look for.
+- **Deep links** into the relevant Google surface.
+- **A reflection-capture surface**: what participants tried, what they observed, what they would apply. These submissions feed the opportunity pipeline (§11) alongside pain points.
+- **Facilitator visibility** of who has completed which exercise, live over SSE.
+
+Consequences that simplify the rest of the system: no Gemini credentials are exposed to participants, no participant-facing rate limiting or spend cap is needed, participant prompt text never enters Tilicho's systems unless the participant chooses to paste it into a reflection, and Phase 4 carries no bespoke security review burden.
+
+**Accepted dependency:** the experience relies on participants being able to reach Google AI surfaces on the customer's network with their own accounts. Corporate network restrictions or an absent Google account will block individuals. Mitigation is operational — the facilitator briefing includes a pre-session connectivity and access check, and exercises are designed to be completable in pairs.
 
 ---
 
@@ -412,7 +417,7 @@ Layers and paths are defined in `.claude/skills/testing-patterns/SKILL.md`. Thre
 | **1** | Company Intelligence | Document upload + extraction, split research agent, Google AI capability recommendations, facilitator briefing, editable fields with provenance |
 | **2** | Generation + Edit Mode | Generator agent, `workshop_versions`, `content` host + sandbox + host SDK, chat-edit loop, preview, enable |
 | **3** | Delivery | Join flow, pain-point gate (5 categories), Participant + Stage modes, keyboard controller, floating capture, polls, Q&A, live counts |
-| **4** | Google AI Lab | Exercises, prompt experimentation, assistant building, sharing, rate limits, spend cap, retention controls |
+| **4** | Google AI Lab | Exercise authoring, facilitator selection, deep links into Google surfaces, reflection capture, live completion tracking |
 | **5** | Opportunity Intelligence | Clustering, dedup, themes, suggested solutions, implementation approaches, estimated value |
 | **6** | Collaborative Prioritization | Six dimensions, AI pre-fill, participant scoring surface, aggregation, facilitator override |
 | **7** | Executive Workspace | AI Economics, executive summary, roadmap, `ordinal 2` generation, Next button, PDF export |
@@ -429,7 +434,7 @@ Each phase is one or more `/new-feature` → `/groom-ticket` → `/review-ticket
 |---|---|---|
 | Generated code cannot be held to the Tilicho design system | High | Tokens injected as a required CSS preamble; facilitator review in Edit mode before enabling; accepted residual cost of the generation approach (§3.7) |
 | Prompt injection via customer documents or participant text | High | No network reach and no credentials in generated code (§3.3–3.4); schema validation on every agent output (§6.4) |
-| Google AI Lab spend or data-handling blocks an enterprise security review | High | Rate limits, spend cap, and agreed retention rules are Phase 4 requirements, not hardening (§10) |
+| Participants cannot reach Google AI surfaces on the customer network, or lack a Google account | Medium | Pre-session connectivity and access check in the facilitator briefing; exercises completable in pairs (§10) |
 | Gemini quota contention during a live workshop | Medium | Quota monitoring and pre-session headroom checks (§13) |
 | Generation quality varies between versions | Medium | Immutable versions; one-click rollback (§8) |
 | SSE connection exhaustion at scale | Medium | Per-instance connection cap with 503 + `Retry-After`; clients reconcile on reconnect (§7) |
@@ -454,5 +459,5 @@ These require a decision before the phase that depends on them; none block Phase
 | 1 | Domain names for the application and `content` hosts | Phase 2 |
 | 2 | Default participant access window after a workshop closes (`access_expires_at`) | Phase 3 |
 | 3 | Score aggregation and per-dimension weighting for the ranked backlog | Phase 6 |
-| 4 | Default prompt/response retention period for the Google AI Lab, and whether it is customer-configurable per workspace | Phase 4 |
+| 4 | The starting set of Google AI exercises, and which Google surface each targets | Phase 4 |
 | 5 | Gemini model selection per job kind, and whether facilitators may override it | Phase 1 |
