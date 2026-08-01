@@ -104,12 +104,12 @@ Never lazy about: input validation at trust boundaries, error handling that prev
 - `/ui-fix {slug}` — visual-only change, no ticket, no plan
 - `/complete-feature {slug}` — pre-merge gates + PR
 - `/handoff` · `/resume-session` — pause and restore
-- `/dev-deploy` — `integration` → `develop`
+- `/dev-deploy` — `pre-dev` → `develop`
 - `/prod-deploy` — `develop` → `main`
 
 **Ticket pipeline (team mode).** A dev's ticket travels `TODO` → `/groom-ticket` → `GROOMED` → a lead's `/review-ticket` → `APPROVED` before it can be claimed. A lead's own tickets are auto-approved. Identity comes from `git config user.email` matched against `docs/TEAM.md` — if your email isn't on the roster, the ticket commands refuse to run.
 
-Branches: base `main` · feature PRs target `integration` · `develop` is the dev environment. `main`, `develop`, and `integration` are hook-protected against direct edits.
+Branches: base `main` · feature PRs target `pre-dev` · `develop` is the dev environment. `main`, `develop`, and `pre-dev` are hook-protected against direct edits.
 
 ## Before starting any work
 

@@ -1,32 +1,32 @@
 ---
 name: dev-deploy
-description: Promote integration → develop. Opens a PR for review; merge triggers the dev environment deploy.
+description: Promote pre-dev → develop. Opens a PR for review; merge triggers the dev environment deploy.
 ---
 
-You are promoting integration to the dev environment.
+You are promoting pre-dev to the dev environment.
 
 ## Step 1 — Gather commits ahead of develop
 
 ```bash
 git fetch origin
-git log origin/develop..origin/integration --oneline
+git log origin/develop..origin/pre-dev --oneline
 ```
 
-If no commits, abort: "Nothing to promote — integration is already merged into develop."
+If no commits, abort: "Nothing to promote — pre-dev is already merged into develop."
 
 ## Step 2 — Open the promotion PR
 
 ```bash
 gh pr create \
   --base develop \
-  --head integration \
-  --title "chore(deploy): promote integration to develop — {date}" \
+  --head pre-dev \
+  --title "chore(deploy): promote pre-dev to develop — {date}" \
   --body "$(cat <<'EOF'
 ## Commits
 {one-line-per-commit list from Step 1}
 
 ## Checklist
-- [ ] All PRs merged to integration have passing CI
+- [ ] All PRs merged to pre-dev have passing CI
 - [ ] No open BLOCK issues from code-reviewer
 - [ ] Dev environment smoke test after merge
 EOF

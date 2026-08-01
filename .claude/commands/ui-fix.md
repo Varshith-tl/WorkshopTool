@@ -158,7 +158,7 @@ git add -A && git commit -m "style($ARGUMENTS): {what changed, visually}"
 git push -u origin ui/$ARGUMENTS
 
 gh pr create \
-  --base integration \
+  --base pre-dev \
   --head ui/$ARGUMENTS \
   --title "style($ARGUMENTS): {one line}" \
   --body "$(cat <<'EOF'

@@ -27,7 +27,7 @@ This playbook describes how humans and Claude collaborate to ship features in En
 | `/complete-feature {slug}` | Pre-merge gate + PR | Type in Claude |
 | `/handoff` | Save state and pause | Type in Claude |
 | `/resume-session` | Restore context and continue | Type in Claude |
-| `/dev-deploy` | Promote `integration` → `develop` (dev environment) | Type in Claude |
+| `/dev-deploy` | Promote `pre-dev` → `develop` (dev environment) | Type in Claude |
 | `/prod-deploy` | Promote `develop` → `main` (production) | Type in Claude |
 
 ## 4. The end-to-end workflow
@@ -47,7 +47,7 @@ This playbook describes how humans and Claude collaborate to ship features in En
 
 **Day 3 (ship):**
 1. `/complete-feature {slug}` — every gate here demands the command output that proves it, in the message that claims it. Two reviews run on the diff: `code-reviewer` for correctness, `ponytail-review` for what should simply be deleted. Then the PR opens.
-2. Lead reviews PR → merges to `integration`.
+2. Lead reviews PR → merges to `pre-dev`.
 3. When ready for dev environment: `/dev-deploy`.
 4. When ready for prod: `/prod-deploy`.
 

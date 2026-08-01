@@ -219,7 +219,7 @@ Suite:        {actual output}
 Next: /complete-feature $ARGUMENTS
 ```
 
-Then run **`/complete-feature $ARGUMENTS`** to ship it. The gates are the same for a fix as for a feature — evidence, both review lenses, shortcuts harvested, PR opened against `integration`. A one-line fix that skips the gates is exactly how the next bug gets in.
+Then run **`/complete-feature $ARGUMENTS`** to ship it. The gates are the same for a fix as for a feature — evidence, both review lenses, shortcuts harvested, PR opened against `pre-dev`. A one-line fix that skips the gates is exactly how the next bug gets in.
 
 ---
 

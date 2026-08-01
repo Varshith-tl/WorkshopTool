@@ -52,7 +52,7 @@ An unrun row is an empty row, not a ticked one.
 
 Two lenses, both required. They look for different things and neither substitutes for the other.
 
-**Correctness — invoke the `superpowers:requesting-code-review` skill.** Capture `BASE_SHA` (the merge-base with `integration`) and `HEAD_SHA`, and dispatch the `code-reviewer` agent over that range. It returns BLOCK / WARN / NIT.
+**Correctness — invoke the `superpowers:requesting-code-review` skill.** Capture `BASE_SHA` (the merge-base with `pre-dev`) and `HEAD_SHA`, and dispatch the `code-reviewer` agent over that range. It returns BLOCK / WARN / NIT.
 
 **Over-engineering — invoke the `ponytail:ponytail-review` skill** on the same diff. It hunts only for what should be deleted: reinvented stdlib, an abstraction with one implementation, a dependency added for what five lines do, dead flexibility, scaffolding for a future that has not arrived.
 
@@ -66,7 +66,7 @@ Do not write "You're absolutely right!" Do not thank the reviewer. State the fix
 
 ## Gate 5 — Security
 
-- [ ] No hardcoded secrets or credentials — `git diff integration...HEAD` and check, paste what you looked at.
+- [ ] No hardcoded secrets or credentials — `git diff pre-dev...HEAD` and check, paste what you looked at.
 - [ ] All API inputs validated at the boundary.
 - [ ] Auth applied to every new protected route.
 
@@ -91,13 +91,13 @@ Never lazy here. This is a trust boundary.
 
 **Invoke the `superpowers:finishing-a-development-branch` skill.** It verifies tests first (a red suite means it stops and does not even present the options), detects the workspace, finds the base branch, and offers exactly four choices. **Take option 2 — push and create a PR.**
 
-The PR targets `integration`, never `develop` or `main` — those are promotion-only and the hook blocks direct pushes to them.
+The PR targets `pre-dev`, never `develop` or `main` — those are promotion-only and the hook blocks direct pushes to them.
 
 ```bash
 git push -u origin feature/$ARGUMENTS
 
 gh pr create \
-  --base integration \
+  --base pre-dev \
   --head feature/$ARGUMENTS \
   --title "feat($ARGUMENTS): {one-line summary}" \
   --body "$(cat <<'EOF'
@@ -124,5 +124,5 @@ Print the PR URL so the dev can click through.
 
 - A checkbox you ticked without running its command is a lie in a file that outlives you. Run it.
 - Do NOT open the PR if any BLOCK remains, or if any gate is red.
-- `--base integration` is non-negotiable — direct pushes to `develop` or `main` are blocked by hook.
+- `--base pre-dev` is non-negotiable — direct pushes to `develop` or `main` are blocked by hook.
 - If a test fails, that is a `systematic-debugging` job, not a `.skip` job.
