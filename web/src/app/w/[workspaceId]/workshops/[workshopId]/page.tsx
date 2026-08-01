@@ -132,12 +132,20 @@ export default function EditModePage({
                 Take live →
               </Button>
             ) : (
+              <>
+              <Link
+                href={`/w/${workspaceId}/workshops/${workshopId}/run`}
+                className="meta border border-white/20 px-5 py-3 uppercase tracking-[0.14em] text-text-hi-dark hover:border-signal"
+              >
+                Run console →
+              </Link>
               <Link
                 href={`/w/${workspaceId}/workshops/${workshopId}/stage`}
                 className="meta border border-signal bg-signal px-5 py-3 uppercase tracking-[0.14em] text-white hover:bg-signal-deep"
               >
                 Open stage ↗
               </Link>
+              </>
             )}
           </div>
         </div>

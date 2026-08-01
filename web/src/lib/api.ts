@@ -59,6 +59,8 @@ export const api = {
   get: <T>(path: string) => request<T>(path),
   post: <T>(path: string, payload?: unknown) =>
     request<T>(path, { method: "POST", body: payload ? JSON.stringify(payload) : undefined }),
+  put: <T>(path: string, payload?: unknown) =>
+    request<T>(path, { method: "PUT", body: payload ? JSON.stringify(payload) : undefined }),
 };
 
 // --- Domain types. Replaced by src/lib/api/types.gen.ts once `npm run gen:api`
@@ -117,3 +119,155 @@ export type PainPoint = {
   source: "pre_gate" | "floating";
   created_at: string;
 };
+
+// --- live session -----------------------------------------------------------
+
+export type Poll = {
+  id: string;
+  question: string;
+  status: "draft" | "open" | "revealed";
+  created_at: string;
+  options: { id: string; label: string; votes?: number }[];
+};
+
+export type Question = {
+  id: string;
+  text: string;
+  status: "open" | "answered" | "dismissed";
+  created_at: string;
+};
+
+export type WorkshopEvent = { seq: number; kind: string; payload: Record<string, unknown> };
+
+// --- Google AI Lab ----------------------------------------------------------
+
+export const LAB_SURFACES = [
+  { value: "gemini", label: "Gemini", host: "https://gemini.google.com/app" },
+  { value: "ai_studio", label: "AI Studio", host: "https://aistudio.google.com/" },
+  { value: "notebooklm", label: "NotebookLM", host: "https://notebooklm.google.com/" },
+] as const;
+
+export type Exercise = {
+  id: string;
+  title: string;
+  instructions: string;
+  surface: string;
+  deep_link: string;
+  suggested_prompt: string | null;
+  is_active: boolean;
+};
+
+export type ExerciseProgress = {
+  exercise_id: string;
+  title: string;
+  is_active: boolean;
+  completed: number;
+  participants: number;
+};
+
+export type Reflection = {
+  id: string;
+  exercise_id: string;
+  what_i_tried: string;
+  what_i_noticed: string;
+  where_it_applies: string | null;
+};
+
+// --- prioritization ---------------------------------------------------------
+
+export const DIMENSIONS = [
+  { value: "business_value", label: "Business value" },
+  { value: "strategic_alignment", label: "Strategic alignment" },
+  { value: "technical_feasibility", label: "Technical feasibility" },
+  { value: "organizational_readiness", label: "Organizational readiness" },
+  { value: "risk", label: "Risk" },
+  { value: "expected_impact", label: "Expected impact" },
+] as const;
+
+export type Dimension = (typeof DIMENSIONS)[number]["value"];
+
+export type Opportunity = {
+  id: string;
+  title: string;
+  summary: string | null;
+  score: number | null;
+  score_source: "ai" | "participant" | "facilitator" | null;
+  participant_count: number;
+};
+
+// --- foundations ------------------------------------------------------------
+
+export type Invitation = {
+  id: string;
+  email: string;
+  role: string;
+  expires_at: string;
+  accepted_at: string | null;
+  revoked_at: string | null;
+  token?: string;
+};
+
+export type WorkshopDocument = {
+  id: string;
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+  extraction_status: string;
+  extracted_text: string | null;
+};
+
+export type ResearchField = {
+  path: string;
+  value: string;
+  source: "ai" | "human";
+  edited_at: string | null;
+};
+
+/** Multipart upload. Content-Type must be left to the browser for the boundary. */
+export async function uploadDocument(workspaceId: string, file: File): Promise<WorkshopDocument> {
+  const form = new FormData();
+  form.append("file", file);
+  const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+  const response = await fetch(`${base}/api/v1/workspaces/${workspaceId}/documents`, {
+    method: "POST",
+    credentials: "include",
+    headers: process.env.NEXT_PUBLIC_DEV_USER
+      ? { "X-Dev-User": process.env.NEXT_PUBLIC_DEV_USER }
+      : {},
+    body: form,
+  });
+  const body = (await response.json()) as Envelope<WorkshopDocument>;
+  if (!response.ok || !body.success) {
+    throw new ApiError(body.error?.code ?? "error", body.error?.message ?? "Upload failed", response.status);
+  }
+  return body.data as WorkshopDocument;
+}
+
+/** Cursor-based event polling. Swap for SSE once the stream endpoint lands. */
+export function pollEvents(
+  path: string,
+  onEvents: (events: WorkshopEvent[]) => void,
+  intervalMs = 3000,
+): () => void {
+  let cursor = 0;
+  let stopped = false;
+  async function tick() {
+    if (stopped) return;
+    try {
+      const data = await api.get<{ events: WorkshopEvent[]; cursor: number }>(
+        `${path}?after=${cursor}`,
+      );
+      if (data.events.length) {
+        cursor = data.cursor;
+        onEvents(data.events);
+      }
+    } catch {
+      /* transient failures must not kill the loop */
+    }
+    if (!stopped) setTimeout(tick, intervalMs);
+  }
+  void tick();
+  return () => {
+    stopped = true;
+  };
+}

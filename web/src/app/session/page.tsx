@@ -10,6 +10,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { DocumentFrame, type HostMessage } from "@/components/DocumentFrame";
+import { ParticipantPanel, type PanelKey } from "@/components/SessionPanels";
 import {
   AccentRule,
   Button,
@@ -35,6 +36,9 @@ export default function SessionPage() {
   const [html, setHtml] = useState<string | null>(null);
   const [documentError, setDocumentError] = useState<string | null>(null);
   const [captureOpen, setCaptureOpen] = useState(false);
+  const [panel, setPanel] = useState<PanelKey | null>(null);
+  const [hasNext, setHasNext] = useState(false);
+  const [ordinal, setOrdinal] = useState<number | null>(null);
   const [mine, setMine] = useState<PainPoint[]>([]);
 
   useEffect(() => {
@@ -44,15 +48,36 @@ export default function SessionPage() {
 
   useEffect(() => {
     if (stage !== "workshop") return;
-    api
-      .get<{ html: string }>("/api/v1/session/document")
-      .then((d) => setHtml(d.html))
-      .catch((e: ApiError) =>
-        setDocumentError(
-          e.status === 404 ? "The facilitator has not published anything yet." : e.message,
-        ),
-      );
-  }, [stage]);
+    let stopped = false;
+    async function load() {
+      try {
+        const query = ordinal === null ? "" : `?ordinal=${ordinal}`;
+        const d = await api.get<{
+          html: string;
+          ordinal: number;
+          has_next: boolean;
+        }>(`/api/v1/session/document${query}`);
+        if (stopped) return;
+        setHtml(d.html);
+        setHasNext(d.has_next);
+        if (ordinal === null) setOrdinal(d.ordinal);
+      } catch (e) {
+        if (!stopped && e instanceof ApiError) {
+          setDocumentError(
+            e.status === 404 ? "The facilitator has not published anything yet." : e.message,
+          );
+        }
+      }
+    }
+    void load();
+    // The facilitator can publish a new version mid-session; "Next" must appear
+    // without anyone reloading the page.
+    const timer = setInterval(load, 5000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [stage, ordinal]);
 
   const onSubmitted = useCallback((point: PainPoint) => {
     setMine((current) => [point, ...current]);
@@ -110,13 +135,44 @@ export default function SessionPage() {
         </div>
       )}
 
-      <button
-        onClick={() => setCaptureOpen(true)}
-        className="fixed bottom-7 right-7 z-20 flex h-14 items-center gap-3 bg-signal px-6 text-white transition-colors hover:bg-signal-deep"
-      >
-        <span className="text-[22px] leading-none">+</span>
-        <span className="meta uppercase tracking-[0.14em]">Add</span>
-      </button>
+      {hasNext ? (
+        <button
+          onClick={() => {
+            setOrdinal(null);
+            setHasNext(false);
+          }}
+          className="fixed inset-x-0 bottom-[76px] z-20 mx-auto flex w-[calc(100%-56px)] max-w-[420px] items-center justify-center gap-3 bg-signal py-4 text-white transition-colors hover:bg-signal-deep"
+        >
+          <span className="meta uppercase tracking-[0.14em]">Next →</span>
+        </button>
+      ) : null}
+
+      <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-white/10 bg-ink-2">
+        {(
+          [
+            ["polls", "Vote"],
+            ["ask", "Ask"],
+            ["lab", "Lab"],
+            ["score", "Score"],
+          ] as [PanelKey, string][]
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            onClick={() => setPanel(key)}
+            className="meta flex-1 py-5 uppercase tracking-[0.14em] text-text-mute-dark transition-colors hover:text-text-hi-dark"
+          >
+            {label}
+          </button>
+        ))}
+        <button
+          onClick={() => setCaptureOpen(true)}
+          className="meta flex-1 bg-signal py-5 uppercase tracking-[0.14em] text-white transition-colors hover:bg-signal-deep"
+        >
+          + Add
+        </button>
+      </nav>
+
+      {panel ? <ParticipantPanel panel={panel} onClose={() => setPanel(null)} /> : null}
 
       {captureOpen ? (
         <CaptureSheet

@@ -62,6 +62,20 @@ export default function WorkspacePage({ params }: { params: Promise<{ workspaceI
         </Kicker>
         <h1 className="display-1 mt-4 text-text-hi-light">{workspace?.name ?? "…"}</h1>
         <AccentRule className="mt-8" />
+        <nav className="mt-10 flex flex-wrap gap-8 border-t border-paper-line pt-8">
+          <Link
+            href={`/w/${workspaceId}/intelligence`}
+            className="meta uppercase text-text-mute-light hover:text-signal"
+          >
+            Company intelligence →
+          </Link>
+          <Link
+            href={`/w/${workspaceId}/settings`}
+            className="meta uppercase text-text-mute-light hover:text-signal"
+          >
+            Team →
+          </Link>
+        </nav>
       </section>
 
       <section className="shell pb-[var(--spacing-section-sm)]">
