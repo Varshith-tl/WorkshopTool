@@ -1,44 +1,40 @@
 "use client";
 
 /**
- * Edit mode.
+ * Inside a workshop.
  *
- * The signature of this product: one source of content, three frames. Switching
- * mode does not navigate anywhere and does not re-fetch. The document stays
- * mounted and the frame around it morphs, because that is literally what the
- * architecture does.
+ * This used to open an editor with no sense of what to do first. It now walks
+ * three steps — ask one question, take whatever material exists, run the
+ * research — and only then offers the experience.
+ *
+ * Two rules keep it legible: one section is shown at a time, and the sticky
+ * summary always states exactly one next action. It sits on the paper surface
+ * because this is preparation; ink is for Stage and Participant modes.
  */
 
 import Link from "next/link";
-import { use, useCallback, useEffect, useState } from "react";
-import { DocumentFrame, type HostMessage } from "@/components/DocumentFrame";
-import { EditChat } from "@/components/EditChat";
-import {
-  Button,
-  ErrorNote,
-  Kicker,
-  StatusPill,
-  cx,
-} from "@/components/ui";
+import { use, useCallback, useEffect, useRef, useState } from "react";
+import { ExperienceStep } from "@/components/ExperienceStep";
+import { Button, ErrorNote, StatusPill, cx } from "@/components/ui";
 import {
   ApiError,
-  api,
-  type ContentUrl,
-  type PainPoint,
+  type ResearchField,
+  type Setup,
   type Workshop,
-  type WorkshopVersion,
+  type WorkshopDocument,
+  api,
+  uploadWorkshopSource,
 } from "@/lib/api";
-import { starterDocument } from "@/lib/starter-document";
 
-type Mode = "edit" | "stage" | "participant";
+type OpenStep = "focus" | "research" | "experience";
 
-const FRAMES: Record<Mode, { label: string; width: string; ratio: string; note: string }> = {
-  edit: { label: "Edit", width: "100%", ratio: "16 / 10", note: "1440 — authoring" },
-  stage: { label: "Stage", width: "100%", ratio: "16 / 9", note: "1920 — projected" },
-  participant: { label: "Participant", width: "390px", ratio: "390 / 760", note: "390 — phone" },
-};
+const STEPS: { key: OpenStep; label: string }[] = [
+  { key: "focus", label: "Focus" },
+  { key: "research", label: "Research" },
+  { key: "experience", label: "Experience" },
+];
 
-export default function EditModePage({
+export default function WorkshopPage({
   params,
 }: {
   params: Promise<{ workspaceId: string; workshopId: string }>;
@@ -47,258 +43,493 @@ export default function EditModePage({
   const base = `/api/v1/workspaces/${workspaceId}/workshops/${workshopId}`;
 
   const [workshop, setWorkshop] = useState<Workshop | null>(null);
-  const [versions, setVersions] = useState<WorkshopVersion[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [contentUrl, setContentUrl] = useState<string | null>(null);
-  const [mode, setMode] = useState<Mode>("edit");
-  const [painPoints, setPainPoints] = useState<PainPoint[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [setup, setSetup] = useState<Setup | null>(null);
+  const [sources, setSources] = useState<WorkshopDocument[]>([]);
+  const [open, setOpen] = useState<OpenStep>("focus");
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
-    const [w, v, p] = await Promise.all([
+    const [w, s, d] = await Promise.all([
       api.get<Workshop>(base),
-      api.get<WorkshopVersion[]>(`${base}/versions`),
-      api.get<PainPoint[]>(`${base}/pain-points`).catch(() => [] as PainPoint[]),
+      api.get<Setup>(`${base}/setup`),
+      api.get<WorkshopDocument[]>(`${base}/sources`).catch(() => []),
     ]);
     setWorkshop(w);
-    setVersions(v);
-    setPainPoints(p);
-    setSelectedId((current) => current ?? v.at(-1)?.id ?? null);
+    setSetup(s);
+    setSources(d);
+    return s;
   }, [base]);
 
   useEffect(() => {
-    refresh().catch((e: ApiError) => setError(e.message));
+    refresh()
+      .then((s) => setOpen(s.step === "done" ? "experience" : s.step))
+      .catch((e: ApiError) => setError(e.message));
   }, [refresh]);
 
-  useEffect(() => {
-    if (!selectedId) return;
-    // The document comes from the content host, not from us: a different origin
-    // with no session auth, reached with a capability token.
-    api
-      .get<ContentUrl>(`${base}/versions/${selectedId}/content-url`)
-      .then((d) => setContentUrl(d.url))
-      .catch((e: ApiError) => setError(e.message));
-  }, [base, selectedId]);
+  const act = useCallback(
+    async (fn: () => Promise<unknown>) => {
+      setBusy(true);
+      setError(null);
+      try {
+        await fn();
+        const next = await refresh();
+        setOpen(next.step === "done" ? "experience" : next.step);
+      } catch (e) {
+        setError(e instanceof ApiError ? e.message : "That did not work.");
+      } finally {
+        setBusy(false);
+      }
+    },
+    [refresh],
+  );
 
-  async function act(fn: () => Promise<unknown>) {
-    setBusy(true);
-    setError(null);
-    try {
-      await fn();
-      await refresh();
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : "That did not work.");
-    } finally {
-      setBusy(false);
-    }
+  if (!setup || !workshop) {
+    return (
+      <main className="shell py-[116px]">
+        <p className="meta text-text-mute-light">{error ?? "Loading…"}</p>
+      </main>
+    );
   }
 
-  const createVersion = () =>
-    act(async () => {
-      const created = await api.post<WorkshopVersion>(`${base}/versions`, {
-        html: starterDocument(workshop?.title ?? "Workshop"),
-        kind: "primary",
-      });
-      setSelectedId(created.id);
-    });
-
-  const onFrameMessage = useCallback((message: HostMessage) => {
-    // The document cannot call the API. Anything it wants, it asks the host for.
-    if (message.type === "SUBMIT_PAIN_POINT") {
-      // Facilitators do not submit pain points from Edit mode — ignored by design.
-      return;
-    }
-  }, []);
-
-  const liveVersion = versions.filter((v) => v.enabled_at).at(-1) ?? null;
-  const frame = FRAMES[mode];
+  const reached = setup.step === "done" ? 3 : STEPS.findIndex((s) => s.key === setup.step);
 
   return (
-    <main className="min-h-dvh bg-ink text-text-lo-dark">
-      <header className="border-b border-white/10">
-        <div className="shell flex flex-wrap items-center justify-between gap-6 py-6">
-          <div>
-            <Link
-              href={`/w/${workspaceId}`}
-              className="meta uppercase text-text-mute-dark hover:text-signal"
-            >
-              ← Workspace
-            </Link>
-            <h1 className="display-3 mt-3 text-text-hi-dark">{workshop?.title ?? "…"}</h1>
-          </div>
-          <div className="flex flex-wrap items-center gap-6">
-            <span className="meta uppercase tracking-[0.18em] text-text-mute-dark">
-              Join code <span className="ml-2 text-text-hi-dark">{workshop?.join_code}</span>
-            </span>
-            <StatusPill status={workshop?.status ?? "draft"} />
-            {workshop?.status !== "live" ? (
-              <Button
-                variant="ghost"
-                tone="dark"
-                disabled={busy}
-                onClick={() => act(() => api.post(`${base}/live`))}
-              >
-                Take live →
-              </Button>
-            ) : (
-              <>
-              <Link
-                href={`/w/${workspaceId}/workshops/${workshopId}/run`}
-                className="meta border border-white/20 px-5 py-3 uppercase tracking-[0.14em] text-text-hi-dark hover:border-signal"
-              >
-                Run console →
-              </Link>
-              <Link
-                href={`/w/${workspaceId}/workshops/${workshopId}/stage`}
-                className="meta border border-signal bg-signal px-5 py-3 uppercase tracking-[0.14em] text-white hover:bg-signal-deep"
-              >
-                Open stage ↗
-              </Link>
-              </>
-            )}
-          </div>
+    <main className="pb-[116px]">
+      <header className="shell pt-[78px]">
+        <Link
+          href={`/w/${workspaceId}`}
+          className="meta uppercase text-text-mute-light hover:text-signal"
+        >
+          ← Workspace
+        </Link>
+        <div className="mt-6 flex flex-wrap items-end justify-between gap-6">
+          <h1 className="display-1 text-text-hi-light">{workshop.title}</h1>
+          <StatusPill status={workshop.status} />
         </div>
-      </header>
 
-      <div className="shell grid gap-12 py-12 lg:grid-cols-[1fr_340px]">
-        {/* ---- the reframe ---- */}
-        <div>
-          <div className="mb-6 flex items-center gap-8 border-b border-white/10 pb-4">
-            {(Object.keys(FRAMES) as Mode[]).map((key) => (
+        <nav className="mt-12 flex flex-wrap gap-10 border-t border-paper-line pt-6">
+          {STEPS.map((entry, index) => {
+            const done = index < reached;
+            const current = entry.key === open;
+            return (
               <button
-                key={key}
-                onClick={() => setMode(key)}
-                aria-pressed={mode === key}
+                key={entry.key}
+                onClick={() => setOpen(entry.key)}
+                aria-current={current ? "step" : undefined}
                 className={cx(
-                  "kicker relative pb-4 transition-colors",
-                  mode === key ? "text-text-hi-dark" : "text-text-mute-dark hover:text-text-lo-dark",
+                  "meta uppercase tracking-[0.18em] transition-colors",
+                  current ? "text-text-hi-light" : "text-text-mute-light hover:text-signal",
                 )}
               >
-                {FRAMES[key].label}
-                {/* Not red: the one red moment on this view is the primary action. */}
-                {mode === key ? (
-                  <span className="absolute inset-x-0 -bottom-[1px] h-[2px] bg-text-hi-dark" />
-                ) : null}
+                <span className="mr-2">{String(index + 1).padStart(2, "0")}</span>
+                {entry.label}
+                {done ? <span className="ml-2 text-telemetry">✓</span> : null}
               </button>
-            ))}
-            <span className="meta ml-auto text-text-mute-dark">{frame.note}</span>
-          </div>
+            );
+          })}
+        </nav>
+      </header>
 
-          <div className="flex justify-center">
-            <div
-              className="w-full transition-all duration-500 ease-[cubic-bezier(0.2,0,0,1)]"
-              style={{ maxWidth: frame.width }}
-            >
-              {contentUrl ? (
-                <DocumentFrame
-                  src={contentUrl}
-                  title="Workshop Experience preview"
-                  onMessage={onFrameMessage}
-                  className={cx(
-                    "w-full border border-white/10 bg-ink transition-all duration-500 ease-[cubic-bezier(0.2,0,0,1)]",
-                    mode === "participant" && "rounded-[2px]",
-                  )}
-                  // The aspect ratio drives the morph. The iframe never remounts,
-                  // so the document keeps its scroll position across modes —
-                  // you watch the same content get reframed.
-                  style={{ aspectRatio: frame.ratio }}
-                />
-              ) : (
-                <div className="border border-dashed border-white/15 px-8 py-24">
-                  <p className="display-3 text-text-hi-dark">No version yet</p>
-                  <p className="measure-lede mt-3 text-text-lo-dark">
-                    The generator agent is not wired up yet. Create a placeholder version to see
-                    how the three modes frame it.
-                  </p>
-                  <Button className="mt-8" onClick={createVersion} disabled={busy}>
-                    Create placeholder version →
-                  </Button>
-                </div>
-              )}
-            </div>
-          </div>
+      <div
+        className={cx(
+          "shell mt-12 grid gap-12",
+          open === "experience" && setup.has_experience ? "" : "lg:grid-cols-[1fr_320px]",
+        )}
+      >
+        <div>
+          {open === "focus" ? (
+            <FocusStep
+              base={base}
+              setup={setup}
+              sources={sources}
+              busy={busy}
+              act={act}
+              workspaceId={workspaceId}
+              workshopId={workshopId}
+            />
+          ) : null}
+          {open === "research" ? (
+            <ResearchStep base={base} setup={setup} busy={busy} act={act} />
+          ) : null}
+          {open === "experience" ? (
+            <ExperienceStep
+              base={base}
+              setup={setup}
+              workshop={workshop}
+              busy={busy}
+              act={act}
+            />
+          ) : null}
           {error ? <ErrorNote>{error}</ErrorNote> : null}
         </div>
 
-        {/* ---- versions + contributions ---- */}
-        <aside className="space-y-12">
-          <div className="h-[420px]">
-            <EditChat
-              base={base}
-              versionId={selectedId}
-              onNewVersion={(id) => {
-                setSelectedId(id);
-                void refresh();
-              }}
-            />
-          </div>
-
-          <section>
-            <Kicker>Versions</Kicker>
-            <p className="meta mt-4 text-text-mute-dark">
-              Versions are immutable. Editing creates a new one; enabling makes it live.
-            </p>
-            <ul className="mt-6 border-t border-white/10">
-              {versions.map((version) => (
-                <li key={version.id} className="wipe border-b border-white/10">
-                  <div className="flex items-center justify-between gap-4 py-4 pl-4">
-                    <button
-                      onClick={() => setSelectedId(version.id)}
-                      className={cx(
-                        "meta uppercase",
-                        selectedId === version.id ? "text-text-hi-dark" : "text-text-mute-dark",
-                      )}
-                    >
-                      v{version.ordinal} · {version.kind}
-                    </button>
-                    {version.id === liveVersion?.id ? (
-                      <span className="meta uppercase text-telemetry">Live</span>
-                    ) : (
-                      <button
-                        disabled={busy}
-                        onClick={() => act(() => api.post(`${base}/versions/${version.id}/enable`))}
-                        className="meta uppercase text-text-mute-dark hover:text-signal"
-                      >
-                        {version.enabled_at ? "Roll back" : "Enable"}
-                      </button>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-            {versions.length > 0 ? (
-              <Button variant="ghost" tone="dark" className="mt-6" onClick={createVersion} disabled={busy}>
-                New version →
-              </Button>
-            ) : null}
-          </section>
-
-          <section>
-            <Kicker>From the room</Kicker>
-            <p className="meta mt-4 text-text-mute-dark">
-              {painPoints.length} contribution{painPoints.length === 1 ? "" : "s"}
-            </p>
-            <ul className="mt-6 border-t border-white/10">
-              {painPoints.slice(0, 12).map((point) => (
-                <li key={point.id} className="border-b border-white/10 py-4">
-                  <p className="text-[15px] text-text-lo-dark">{point.text}</p>
-                  <p className="meta mt-2 uppercase text-text-mute-dark">
-                    {point.category.replace(/_/g, " ")}
-                  </p>
-                </li>
-              ))}
-              {painPoints.length === 0 ? (
-                <li className="py-6">
-                  <p className="meta text-text-mute-dark">
-                    Nothing yet. Contributions appear here as participants add them.
-                  </p>
-                </li>
-              ) : null}
-            </ul>
-          </section>
-        </aside>
+        {open === "experience" && setup.has_experience ? null : (
+        <Summary
+          workshop={workshop}
+          setup={setup}
+          sources={sources.length}
+          workspaceId={workspaceId}
+          workshopId={workshopId}
+          busy={busy}
+          act={act}
+          base={base}
+        />
+        )}
       </div>
     </main>
+  );
+}
+
+function Section({
+  number,
+  title,
+  lede,
+  children,
+}: {
+  number: string;
+  title: string;
+  lede?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="border border-paper-line bg-paper-2 p-8 sm:p-10">
+      <p className="meta uppercase text-text-mute-light">{number}</p>
+      <h2 className="display-2 mt-3 text-text-hi-light">{title}</h2>
+      {lede ? <p className="measure-lede mt-4">{lede}</p> : null}
+      <div className="mt-10">{children}</div>
+    </section>
+  );
+}
+
+// --- 01 Focus ---------------------------------------------------------------
+
+function FocusStep({
+  base,
+  setup,
+  sources,
+  busy,
+  act,
+  workspaceId,
+  workshopId,
+}: {
+  base: string;
+  setup: Setup;
+  sources: WorkshopDocument[];
+  busy: boolean;
+  act: (fn: () => Promise<unknown>) => Promise<void>;
+  workspaceId: string;
+  workshopId: string;
+}) {
+  const [focus, setFocus] = useState(setup.focus ?? "");
+  const [paste, setPaste] = useState("");
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => setFocus(setup.focus ?? ""), [setup.focus]);
+
+  return (
+    <Section
+      number="01"
+      title="What should the research cover?"
+      lede="One sentence is enough. Add anything you already have — notes you can paste, or files the customer sent."
+    >
+      <label className="sr-only" htmlFor="focus">
+        Research focus
+      </label>
+      <textarea
+        id="focus"
+        className="w-full border-b border-paper-line bg-transparent py-3 text-[18px] text-text-hi-light outline-none transition-colors placeholder:text-text-mute-light focus:border-signal"
+        rows={3}
+        value={focus}
+        onChange={(e) => setFocus(e.target.value)}
+        placeholder="Where AI could shorten their order-to-cash cycle"
+      />
+
+      <div className="mt-10 border-t border-paper-line pt-8">
+        <p className="meta uppercase text-text-mute-light">
+          Material {sources.length > 0 ? `· ${sources.length}` : "· optional"}
+        </p>
+
+        {sources.length > 0 ? (
+          <ul className="mt-4">
+            {sources.map((source) => (
+              <li
+                key={source.id}
+                className="flex items-baseline justify-between gap-4 border-b border-paper-line py-3"
+              >
+                <span className="text-[15px] text-text-hi-light">{source.filename}</span>
+                <button
+                  onClick={() => act(() => api.del(`${base}/sources/${source.id}`))}
+                  className="meta uppercase text-text-mute-light hover:text-signal"
+                >
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+
+        <div className="mt-6 flex flex-wrap gap-6">
+          <input
+            ref={fileInput}
+            type="file"
+            className="hidden"
+            accept=".pdf,.docx,.txt,.md,text/plain,text/markdown,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              void act(async () => {
+                await uploadWorkshopSource(workspaceId, workshopId, file);
+                if (fileInput.current) fileInput.current.value = "";
+              });
+            }}
+          />
+          <button
+            onClick={() => fileInput.current?.click()}
+            className="meta uppercase text-text-lo-light hover:text-signal"
+            disabled={busy}
+          >
+            Upload a file →
+          </button>
+          <button
+            onClick={() => setPasteOpen((v) => !v)}
+            className="meta uppercase text-text-lo-light hover:text-signal"
+          >
+            {pasteOpen ? "Cancel" : "Paste text →"}
+          </button>
+        </div>
+
+        {pasteOpen ? (
+          <div className="mt-6">
+            <textarea
+              className="w-full border border-paper-line bg-paper p-4 text-[15px] text-text-hi-light outline-none focus:border-signal"
+              rows={6}
+              value={paste}
+              onChange={(e) => setPaste(e.target.value)}
+              placeholder="Paste call notes, an email, anything they sent…"
+              aria-label="Paste text"
+            />
+            <Button
+              variant="ghost"
+              className="mt-4"
+              disabled={!paste.trim() || busy}
+              onClick={() =>
+                act(async () => {
+                  await api.post(`${base}/sources/text`, {
+                    title: `Pasted notes ${new Date().toLocaleDateString()}`,
+                    text: paste.trim(),
+                  });
+                  setPaste("");
+                  setPasteOpen(false);
+                })
+              }
+            >
+              Add as material →
+            </Button>
+          </div>
+        ) : null}
+      </div>
+
+      <Button
+        className="mt-10"
+        disabled={!focus.trim() || busy}
+        onClick={() => act(() => api.put(`${base}/focus`, { focus: focus.trim() }))}
+      >
+        {setup.focus ? "Save focus →" : "Save and continue →"}
+      </Button>
+    </Section>
+  );
+}
+
+// --- 02 Research ------------------------------------------------------------
+
+function ResearchStep({
+  base,
+  setup,
+  busy,
+  act,
+}: {
+  base: string;
+  setup: Setup;
+  busy: boolean;
+  act: (fn: () => Promise<unknown>) => Promise<void>;
+}) {
+  const [fields, setFields] = useState<ResearchField[]>([]);
+
+  useEffect(() => {
+    if (setup.research_status !== "succeeded") return;
+    api
+      .get<ResearchField[]>(`${base}/research`)
+      .then(setFields)
+      .catch(() => setFields([]));
+  }, [base, setup.research_status]);
+
+  if (setup.research_status === "succeeded") {
+    return (
+      <Section
+        number="02"
+        title="What the research found"
+        lede="Correct anything wrong. Your edits are kept separately from what the AI said, so nothing is lost."
+      >
+        <ul>
+          {fields.map((field) => (
+            <li key={field.path} className="border-b border-paper-line py-5">
+              <p className="meta uppercase text-text-mute-light">
+                {field.path.replace(/_/g, " ")}
+                {field.source === "human" ? (
+                  <span className="ml-3 text-signal-deep">edited</span>
+                ) : null}
+              </p>
+              <p className="measure mt-2 text-[16px] text-text-hi-light">{field.value}</p>
+            </li>
+          ))}
+        </ul>
+        <Button
+          variant="ghost"
+          className="mt-8"
+          disabled={busy}
+          onClick={() => act(() => api.post(`${base}/research/start`))}
+        >
+          Run it again →
+        </Button>
+      </Section>
+    );
+  }
+
+  return (
+    <Section
+      number="02"
+      title="Deep research"
+      lede="We research the customer against your focus and whatever material you gave us. You review what comes back before anything is built."
+    >
+      {setup.research_status === "running" ? (
+        <p className="display-3 text-text-hi-light">Researching…</p>
+      ) : (
+        <>
+          {setup.research_error ? <ErrorNote>{setup.research_error}</ErrorNote> : null}
+          <p className="measure-lede text-text-lo-light">
+            {setup.focus ? `Focus: ${setup.focus}` : "Set a focus in step 01 first."}
+          </p>
+          <Button
+            className="mt-8"
+            disabled={!setup.focus || busy}
+            onClick={() => act(() => api.post(`${base}/research/start`))}
+          >
+            {setup.research_error ? "Try again →" : "Start deep research →"}
+          </Button>
+        </>
+      )}
+    </Section>
+  );
+}
+
+// --- sticky summary ---------------------------------------------------------
+
+function Summary({
+  workshop,
+  setup,
+  sources,
+  workspaceId,
+  workshopId,
+  busy,
+  act,
+  base,
+}: {
+  workshop: Workshop;
+  setup: Setup;
+  sources: number;
+  workspaceId: string;
+  workshopId: string;
+  busy: boolean;
+  act: (fn: () => Promise<unknown>) => Promise<void>;
+  base: string;
+}) {
+  const checks = [
+    { done: Boolean(setup.focus), label: "Research focus set" },
+    {
+      done: sources > 0,
+      label: sources > 0 ? `${sources} source${sources === 1 ? "" : "s"} added` : "Material (optional)",
+    },
+    { done: setup.research_status === "succeeded", label: "Deep research complete" },
+    { done: setup.has_experience, label: "Experience built" },
+  ];
+
+  const nextAction =
+    setup.step === "focus"
+      ? "Set the research focus"
+      : setup.step === "research"
+        ? "Run the deep research"
+        : setup.step === "experience"
+          ? "Build the experience"
+          : null;
+
+  return (
+    <aside className="lg:sticky lg:top-10 lg:self-start">
+      <div className="border border-paper-line bg-paper-2 p-7">
+        <p className="meta uppercase text-text-mute-light">Workshop</p>
+        <p className="display-3 mt-3 text-text-hi-light">{workshop.title}</p>
+
+        <dl className="mt-6 space-y-3 border-t border-paper-line pt-6">
+          <Row label="Join code" value={workshop.join_code} />
+          <Row
+            label="Scheduled"
+            value={
+              workshop.scheduled_at
+                ? new Date(workshop.scheduled_at).toLocaleDateString(undefined, {
+                    day: "numeric",
+                    month: "short",
+                  })
+                : "Not set"
+            }
+          />
+          <Row label="Versions" value={String(setup.versions)} />
+        </dl>
+
+        <ul className="mt-6 space-y-2 border-t border-paper-line pt-6">
+          {checks.map((check) => (
+            <li key={check.label} className="flex items-baseline gap-3 text-[14px]">
+              <span className={check.done ? "text-telemetry" : "text-text-mute-light"}>
+                {check.done ? "✓" : "○"}
+              </span>
+              <span className={check.done ? "text-text-hi-light" : "text-text-mute-light"}>
+                {check.label}
+              </span>
+            </li>
+          ))}
+        </ul>
+
+        <div className="mt-8">
+          {nextAction ? (
+            <p className="meta text-text-mute-light">Next: {nextAction}</p>
+          ) : (
+            <Link
+              href={`/w/${workspaceId}/workshops/${workshopId}/run`}
+              className="meta block text-center uppercase text-text-lo-light hover:text-signal"
+            >
+              Open run console →
+            </Link>
+          )}
+        </div>
+      </div>
+
+      {setup.step === "done" ? (
+        <Link
+          href={`/w/${workspaceId}/workshops/${workshopId}/stage`}
+          className="meta mt-4 block text-center uppercase text-text-mute-light hover:text-signal"
+        >
+          Open stage ↗
+        </Link>
+      ) : null}
+    </aside>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4">
+      <dt className="meta uppercase text-text-mute-light">{label}</dt>
+      <dd className="meta text-text-hi-light">{value}</dd>
+    </div>
   );
 }

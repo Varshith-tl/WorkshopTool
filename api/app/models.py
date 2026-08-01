@@ -83,6 +83,8 @@ class Workshop(Base):
     status: Mapped[str] = mapped_column(String(32), default="draft")  # draft | live | closed
     # new = starts from nothing; connected = builds on earlier workshops.
     origin: Mapped[str] = mapped_column(String(16), default="new")
+    # The one question setup asks before any research runs.
+    research_focus: Mapped[str | None] = mapped_column(Text, nullable=True)
     scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     duration_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     access_expires_at: Mapped[datetime | None] = mapped_column(
@@ -388,6 +390,11 @@ class Document(Base):
     id: Mapped[uuid.UUID] = _pk()
     workspace_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("workspaces.id", ondelete="CASCADE"), index=True
+    )
+    # Null means workspace-wide material; set means it belongs to one workshop's
+    # setup, so a second session does not silently inherit the first one's files.
+    workshop_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("workshops.id", ondelete="CASCADE"), nullable=True, index=True
     )
     filename: Mapped[str] = mapped_column(String(500))
     content_type: Mapped[str] = mapped_column(String(200))

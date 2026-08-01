@@ -10,6 +10,7 @@ from app.routers import (
     lineage,
     live,
     participants,
+    setup,
     streams,
     workspaces,
 )
@@ -47,6 +48,7 @@ def create_app() -> FastAPI:
     app.include_router(editing.router)
     app.include_router(streams.facilitator)
     app.include_router(streams.participant)
+    app.include_router(setup.router)
 
     @app.get("/health")
     def health():  # type: ignore[no-untyped-def]

@@ -1,13 +1,14 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { ApiError, api, type Participant } from "@/lib/api";
 import { AccentRule, Button, ErrorNote, Field, inputStylesDark } from "@/components/ui";
 
-export default function JoinPage() {
+function JoinForm() {
   const router = useRouter();
-  const [code, setCode] = useState("");
+  const prefilled = useSearchParams().get("code") ?? "";
+  const [code, setCode] = useState(prefilled.toUpperCase().slice(0, 6));
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -83,5 +84,14 @@ export default function JoinPage() {
         </form>
       </div>
     </main>
+  );
+}
+
+/** useSearchParams needs a Suspense boundary in the App Router. */
+export default function JoinPage() {
+  return (
+    <Suspense fallback={<main className="min-h-dvh bg-ink" />}>
+      <JoinForm />
+    </Suspense>
   );
 }

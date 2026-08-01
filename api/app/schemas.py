@@ -386,3 +386,34 @@ class JobOut(ORMModel):
     error: str | None
     created_at: datetime
     finished_at: datetime | None
+
+
+# --- guided setup -----------------------------------------------------------
+
+
+class FocusUpdate(BaseModel):
+    focus: str = Field(min_length=1, max_length=4000)
+
+    @field_validator("focus")
+    @classmethod
+    def _not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("focus cannot be blank")
+        return value.strip()
+
+
+class PastedSource(BaseModel):
+    """Pasted text is material like any other — it lands beside the uploads."""
+
+    title: str = Field(min_length=1, max_length=200)
+    text: str = Field(min_length=1, max_length=200_000)
+
+
+class SetupState(BaseModel):
+    step: Literal["focus", "research", "experience", "done"]
+    focus: str | None
+    sources: int
+    research_status: Literal["not_started", "running", "succeeded", "failed"]
+    research_error: str | None
+    has_experience: bool
+    versions: int

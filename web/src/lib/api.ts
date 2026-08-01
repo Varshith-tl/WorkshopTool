@@ -61,6 +61,7 @@ export const api = {
     request<T>(path, { method: "POST", body: payload ? JSON.stringify(payload) : undefined }),
   put: <T>(path: string, payload?: unknown) =>
     request<T>(path, { method: "PUT", body: payload ? JSON.stringify(payload) : undefined }),
+  del: <T>(path: string) => request<T>(path, { method: "DELETE" }),
 };
 
 // --- Domain types. Replaced by src/lib/api/types.gen.ts once `npm run gen:api`
@@ -313,3 +314,47 @@ export type Job = {
 
 /** A short-lived capability URL for the content host. Re-fetch when it expires. */
 export type ContentUrl = { url: string; expires_in: number };
+
+// --- guided setup -----------------------------------------------------------
+
+/** The readiness state the workshop screen drives off — one call, one answer. */
+export type Setup = {
+  step: "focus" | "research" | "experience" | "done";
+  focus: string | null;
+  sources: number;
+  research_status: "not_started" | "running" | "succeeded" | "failed";
+  research_error: string | null;
+  has_experience: boolean;
+  versions: number;
+};
+
+/** Upload material against one workshop, not the whole workspace. */
+export async function uploadWorkshopSource(
+  workspaceId: string,
+  workshopId: string,
+  file: File,
+): Promise<WorkshopDocument> {
+  const form = new FormData();
+  form.append("file", file);
+  const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+  const response = await fetch(
+    `${base}/api/v1/workspaces/${workspaceId}/workshops/${workshopId}/sources`,
+    {
+      method: "POST",
+      credentials: "include",
+      headers: process.env.NEXT_PUBLIC_DEV_USER
+        ? { "X-Dev-User": process.env.NEXT_PUBLIC_DEV_USER }
+        : {},
+      body: form,
+    },
+  );
+  const body = (await response.json()) as Envelope<WorkshopDocument>;
+  if (!response.ok || !body.success) {
+    throw new ApiError(
+      body.error?.code ?? "error",
+      body.error?.message ?? "Upload failed",
+      response.status,
+    );
+  }
+  return body.data as WorkshopDocument;
+}

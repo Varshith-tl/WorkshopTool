@@ -8,6 +8,7 @@ trust boundary, and a job that fails it must leave nothing behind.
 
 from __future__ import annotations
 
+import json
 import uuid
 from collections.abc import Callable
 from typing import Any
@@ -17,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.agents.base import AgentRunner
 from app.jobs import build_request
-from app.models import EditTurn, Job, WorkshopVersion
+from app.models import EditTurn, Job, ResearchField, ResearchRun, WorkshopVersion
 from app.services.html_validation import HtmlValidationError, check_untrusted_html
 
 
@@ -93,6 +94,43 @@ def handle_generate(session: Session, job: Job, runner: AgentRunner) -> dict[str
     return {"version_id": str(version.id), "ordinal": version.ordinal}
 
 
+def handle_research(session: Session, job: Job, runner: AgentRunner) -> dict[str, Any]:
+    """Persist research as an immutable run plus editable, attributed fields.
+
+    The run keeps the agent's original answer so "what did the AI say?" survives
+    any later correction; the fields are what the consultant actually edits.
+    """
+    payload = job.payload or {}
+    workshop_id = uuid.UUID(payload["workshop_id"])
+    output = runner.run(build_request(job)).output
+
+    run = ResearchRun(
+        workspace_id=job.workspace_id,
+        workshop_id=workshop_id,
+        inputs={"focus": payload.get("focus"), "sources": len(payload.get("sources") or [])},
+        output=output,
+        job_id=job.id,
+    )
+    session.add(run)
+    session.flush()
+
+    for path, value in output.items():
+        session.add(
+            ResearchField(
+                workspace_id=job.workspace_id,
+                run_id=run.id,
+                path=path,
+                # Lists and dicts are stored as text: the field editor is a
+                # textarea, and a consultant correcting prose should not have to
+                # think about JSON.
+                value=value if isinstance(value, str) else json.dumps(value),
+                source="ai",
+            )
+        )
+    session.flush()
+    return {"run_id": str(run.id), "fields": len(output)}
+
+
 def handle_passthrough(session: Session, job: Job, runner: AgentRunner) -> dict[str, Any]:
     """Research, clustering, economics and proposals just record their output.
 
@@ -105,7 +143,7 @@ def handle_passthrough(session: Session, job: Job, runner: AgentRunner) -> dict[
 HANDLERS: dict[str, Callable[[Session, Job, AgentRunner], dict[str, Any]]] = {
     "edit": handle_edit,
     "generate": handle_generate,
-    "research": handle_passthrough,
+    "research": handle_research,
     "cluster": handle_passthrough,
     "economics": handle_passthrough,
     "proposal": handle_passthrough,
