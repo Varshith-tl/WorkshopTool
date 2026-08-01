@@ -10,7 +10,7 @@
 
 import { use, useCallback, useEffect, useState } from "react";
 import { DocumentFrame, type HostMessage } from "@/components/DocumentFrame";
-import { ApiError, api, type Workshop, type WorkshopVersion } from "@/lib/api";
+import { ApiError, api, type ContentUrl, type Workshop, type WorkshopVersion } from "@/lib/api";
 import { cx } from "@/components/ui";
 
 export default function StagePage({
@@ -22,7 +22,7 @@ export default function StagePage({
   const base = `/api/v1/workspaces/${workspaceId}/workshops/${workshopId}`;
 
   const [workshop, setWorkshop] = useState<Workshop | null>(null);
-  const [html, setHtml] = useState<string | null>(null);
+  const [contentUrl, setContentUrl] = useState<string | null>(null);
   const [sections, setSections] = useState(1);
   const [index, setIndex] = useState(0);
   const [chromeVisible, setChromeVisible] = useState(true);
@@ -32,8 +32,8 @@ export default function StagePage({
     api.get<Workshop>(base).then(setWorkshop).catch(() => {});
     api
       .get<WorkshopVersion>(`${base}/versions/live`)
-      .then((v) => api.get<{ html: string }>(`${base}/versions/${v.id}/html`))
-      .then((d) => setHtml(d.html))
+      .then((v) => api.get<ContentUrl>(`${base}/versions/${v.id}/content-url`))
+      .then((d) => setContentUrl(d.url))
       .catch((e: ApiError) =>
         setError(
           e.status === 404 ? "Enable a version in Edit mode before presenting." : e.message,
@@ -67,9 +67,9 @@ export default function StagePage({
 
   return (
     <main className="relative min-h-dvh bg-ink">
-      {html ? (
+      {contentUrl ? (
         <DocumentFrame
-          html={html}
+          src={contentUrl}
           title="Workshop Experience — stage"
           goToSection={index}
           onMessage={onMessage}

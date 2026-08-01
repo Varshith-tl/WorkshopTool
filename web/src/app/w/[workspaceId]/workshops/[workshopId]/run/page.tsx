@@ -23,7 +23,7 @@ import {
   type Poll,
   type Question,
   api,
-  pollEvents,
+  subscribeToEvents,
 } from "@/lib/api";
 
 type Tab = "polls" | "questions" | "lab" | "opportunities" | "room";
@@ -72,8 +72,8 @@ export default function RunConsole({
 
   useEffect(() => {
     refresh().catch((e: ApiError) => setError(e.message));
-    // Anything happening in the room refreshes the console.
-    return pollEvents(`${base}/events`, () => void refresh());
+    // Anything happening in the room refreshes the console — pushed, not polled.
+    return subscribeToEvents(`${base}/events/stream`, () => void refresh());
   }, [base, refresh]);
 
   async function act(fn: () => Promise<unknown>) {

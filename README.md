@@ -29,7 +29,8 @@ uv run python scripts/local_postgres.py   # rootless PostgreSQL 16, prints a URL
 cp .env.example .env                      # paste that URL as DATABASE_URL
 uv run alembic upgrade head
 uv run python scripts/seed_dev.py         # a dev staff user
-uv run uvicorn app.main:app --reload
+uv run uvicorn app.main:app --reload      # API          :8000
+uv run uvicorn app.content:app --port 8001  # content host :8001
 
 # Web — http://localhost:3000
 cd web
@@ -37,6 +38,11 @@ cp .env.local.example .env.local
 npm install
 npm run dev
 ```
+
+The **content host** is a separate service on its own port. It serves generated workshop
+documents and nothing else — no session auth, no cookies. The app mints a short-lived
+HMAC capability URL per document; the content host verifies the signature. That is what
+lets AI-authored HTML render on an origin that cannot reach anything.
 
 `scripts/local_postgres.py` runs a real PostgreSQL as your own user — no Docker, no
 admin, no port conflict with a system Postgres (it listens on a Unix socket only).
@@ -55,13 +61,13 @@ Stop it with `--stop`. Production is Cloud SQL; this is for development and CI.
 ## Checks
 
 ```bash
-uv run --directory api pytest        # 111 tests on SQLite
+uv run --directory api pytest        # 135 tests on SQLite
 uv run --directory api ruff check .
-npm --prefix web test                # 41 frontend tests
+npm --prefix web test                # 44 frontend tests
 npm --prefix web run typecheck
 npm --prefix web run build
 
-# The full 114, including LISTEN/NOTIFY, need a real Postgres.
+# The full 138, including LISTEN/NOTIFY, need a real Postgres.
 # Use the SEPARATE test database — the suite drops every table.
 cd api && uv run python scripts/local_postgres.py
 TEST_DATABASE_URL='<the workshop_test URL it prints>' uv run pytest
@@ -83,6 +89,4 @@ to the worker, the client polls. `InlineDispatcher` runs jobs in-process for dev
 `StubAgentRunner` is the only change an agent needs.
 
 Also not yet built: the Google SSO exchange (a dev header stands in; invitations and
-memberships are done), the SSE endpoint itself (the cursor feed and both bus
-implementations exist and clients poll it), the separate `content` host for serving
-generated documents, and PDF export.
+memberships are done), and PDF export.

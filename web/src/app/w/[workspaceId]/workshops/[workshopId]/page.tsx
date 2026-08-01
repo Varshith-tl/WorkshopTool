@@ -20,7 +20,14 @@ import {
   StatusPill,
   cx,
 } from "@/components/ui";
-import { ApiError, api, type PainPoint, type Workshop, type WorkshopVersion } from "@/lib/api";
+import {
+  ApiError,
+  api,
+  type ContentUrl,
+  type PainPoint,
+  type Workshop,
+  type WorkshopVersion,
+} from "@/lib/api";
 import { starterDocument } from "@/lib/starter-document";
 
 type Mode = "edit" | "stage" | "participant";
@@ -42,7 +49,7 @@ export default function EditModePage({
   const [workshop, setWorkshop] = useState<Workshop | null>(null);
   const [versions, setVersions] = useState<WorkshopVersion[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [html, setHtml] = useState<string | null>(null);
+  const [contentUrl, setContentUrl] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>("edit");
   const [painPoints, setPainPoints] = useState<PainPoint[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -66,9 +73,11 @@ export default function EditModePage({
 
   useEffect(() => {
     if (!selectedId) return;
+    // The document comes from the content host, not from us: a different origin
+    // with no session auth, reached with a capability token.
     api
-      .get<{ html: string }>(`${base}/versions/${selectedId}/html`)
-      .then((d) => setHtml(d.html))
+      .get<ContentUrl>(`${base}/versions/${selectedId}/content-url`)
+      .then((d) => setContentUrl(d.url))
       .catch((e: ApiError) => setError(e.message));
   }, [base, selectedId]);
 
@@ -181,9 +190,9 @@ export default function EditModePage({
               className="w-full transition-all duration-500 ease-[cubic-bezier(0.2,0,0,1)]"
               style={{ maxWidth: frame.width }}
             >
-              {html ? (
+              {contentUrl ? (
                 <DocumentFrame
-                  html={html}
+                  src={contentUrl}
                   title="Workshop Experience preview"
                   onMessage={onFrameMessage}
                   className={cx(

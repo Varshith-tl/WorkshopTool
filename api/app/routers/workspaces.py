@@ -257,6 +257,30 @@ def get_version_html(  # type: ignore[no-untyped-def]
     return ok({"html": version.html})
 
 
+@versions.get("/{version_id}/content-url")
+def version_content_url(  # type: ignore[no-untyped-def]
+    version_id: uuid.UUID, workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep
+):
+    """A short-lived capability URL for the content host.
+
+    Membership is checked HERE, once. The content host itself has no session
+    auth — it verifies the signature and nothing else, which is what lets it
+    live on a different origin with no cookies.
+    """
+    from app.config import get_settings
+    from app.services.content_tokens import DEFAULT_TTL_SECONDS, sign_content_token
+
+    version = _resolve_version(session, workspace, workshop_id, version_id)
+    token = sign_content_token(str(version.id))
+    origin = get_settings().content_origin.rstrip("/")
+    return ok(
+        {
+            "url": f"{origin}/v/{version.id}?token={token}",
+            "expires_in": DEFAULT_TTL_SECONDS,
+        }
+    )
+
+
 @versions.post("/{version_id}/enable")
 def enable_version(  # type: ignore[no-untyped-def]
     version_id: uuid.UUID, workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep

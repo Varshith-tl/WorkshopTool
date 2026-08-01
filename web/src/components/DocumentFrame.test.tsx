@@ -151,3 +151,36 @@ describe("the message protocol", () => {
     expect(onMessage).not.toHaveBeenCalled();
   });
 });
+
+describe("the content host", () => {
+  it("renders from src when a content URL is given, not srcDoc", () => {
+    render(<DocumentFrame src="http://content.test/v/abc?token=t" title="doc" />);
+    const frame = getFrame();
+
+    expect(frame).toHaveAttribute("src", "http://content.test/v/abc?token=t");
+    expect(frame).not.toHaveAttribute("srcdoc");
+  });
+
+  it("stays sandboxed when served from the content host", () => {
+    // The separate origin is defence in depth; the opaque origin is the control.
+    render(<DocumentFrame src="http://content.test/v/abc?token=t" title="doc" />);
+
+    expect(getFrame().getAttribute("sandbox")).toBe("allow-scripts");
+  });
+
+  it("still enforces the protocol for content-host frames", () => {
+    const onMessage = vi.fn();
+    render(
+      <DocumentFrame src="http://content.test/v/abc?token=t" title="doc" onMessage={onMessage} />,
+    );
+
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        data: { source: "workshop-sdk", type: "READY", payload: { sections: 2 } },
+        source: window,
+      }),
+    );
+
+    expect(onMessage).not.toHaveBeenCalled();
+  });
+});

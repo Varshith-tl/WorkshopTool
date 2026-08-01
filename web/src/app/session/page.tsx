@@ -33,7 +33,7 @@ type Stage = "gate" | "workshop";
 export default function SessionPage() {
   const [stage, setStage] = useState<Stage>("gate");
   const [participant, setParticipant] = useState<Participant | null>(null);
-  const [html, setHtml] = useState<string | null>(null);
+  const [contentUrl, setContentUrl] = useState<string | null>(null);
   const [documentError, setDocumentError] = useState<string | null>(null);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [panel, setPanel] = useState<PanelKey | null>(null);
@@ -53,12 +53,12 @@ export default function SessionPage() {
       try {
         const query = ordinal === null ? "" : `?ordinal=${ordinal}`;
         const d = await api.get<{
-          html: string;
+          url: string;
           ordinal: number;
           has_next: boolean;
-        }>(`/api/v1/session/document${query}`);
+        }>(`/api/v1/session/content-url${query}`);
         if (stopped) return;
-        setHtml(d.html);
+        setContentUrl(d.url);
         setHasNext(d.has_next);
         if (ordinal === null) setOrdinal(d.ordinal);
       } catch (e) {
@@ -116,9 +116,9 @@ export default function SessionPage() {
 
   return (
     <main className="relative min-h-dvh bg-ink">
-      {html ? (
+      {contentUrl ? (
         <DocumentFrame
-          html={html}
+          src={contentUrl}
           title="Workshop Experience"
           onMessage={onFrameMessage}
           className="h-dvh w-full border-0"

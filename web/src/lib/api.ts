@@ -245,33 +245,50 @@ export async function uploadDocument(workspaceId: string, file: File): Promise<W
   return body.data as WorkshopDocument;
 }
 
-/** Cursor-based event polling. Swap for SSE once the stream endpoint lands. */
-export function pollEvents(
-  path: string,
-  onEvents: (events: WorkshopEvent[]) => void,
-  intervalMs = 3000,
+/**
+ * Subscribe to a workshop's events over SSE.
+ *
+ * EventSource reconnects on its own and replays `Last-Event-ID`, so a dropped
+ * connection resumes at the exact cursor rather than re-delivering everything.
+ * Returns an unsubscribe function.
+ */
+export function subscribeToEvents(
+  streamPath: string,
+  onEvent: (event: { seq: number; kind: string; payload: unknown }) => void,
 ): () => void {
-  let cursor = 0;
-  let stopped = false;
-  async function tick() {
-    if (stopped) return;
+  const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+  // EventSource cannot set headers, so dev identity rides as a query param.
+  const dev = process.env.NEXT_PUBLIC_DEV_USER
+    ? `?dev_user=${encodeURIComponent(process.env.NEXT_PUBLIC_DEV_USER)}`
+    : "";
+  const source = new EventSource(`${base}${streamPath}${dev}`, { withCredentials: true });
+
+  const handler = (event: MessageEvent) => {
+    let payload: unknown = null;
     try {
-      const data = await api.get<{ events: WorkshopEvent[]; cursor: number }>(
-        `${path}?after=${cursor}`,
-      );
-      if (data.events.length) {
-        cursor = data.cursor;
-        onEvents(data.events);
-      }
+      payload = JSON.parse(event.data);
     } catch {
-      /* transient failures must not kill the loop */
+      /* a frame we cannot parse is a frame we ignore */
     }
-    if (!stopped) setTimeout(tick, intervalMs);
-  }
-  void tick();
-  return () => {
-    stopped = true;
+    onEvent({ seq: Number(event.lastEventId), kind: event.type, payload });
   };
+
+  // Every kind the API publishes arrives as its own SSE event type.
+  for (const kind of [
+    "pain_point.created",
+    "poll.launched",
+    "poll.revealed",
+    "poll.voted",
+    "question.asked",
+    "exercise.activated",
+    "exercise.completed",
+    "opportunity.scored",
+    "edit.requested",
+  ]) {
+    source.addEventListener(kind, handler as EventListener);
+  }
+
+  return () => source.close();
 }
 
 // --- editing and jobs -------------------------------------------------------
@@ -293,3 +310,6 @@ export type Job = {
   result: Record<string, unknown> | null;
   error: string | null;
 };
+
+/** A short-lived capability URL for the content host. Re-fetch when it expires. */
+export type ContentUrl = { url: string; expires_in: number };

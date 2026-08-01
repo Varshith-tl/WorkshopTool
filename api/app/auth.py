@@ -60,7 +60,10 @@ def _read_participant_cookie(request: Request) -> uuid.UUID | None:
 
 def _current_user_email(request: Request) -> str | None:
     if get_settings().allow_dev_header_auth:
-        return request.headers.get("X-Dev-User")
+        # EventSource cannot set headers, so SSE passes the dev identity as a
+        # query param. Both paths disappear with `allow_dev_header_auth`, which
+        # is what Google SSO will turn off.
+        return request.headers.get("X-Dev-User") or request.query_params.get("dev_user")
     return None  # Google SSO lands here.
 
 

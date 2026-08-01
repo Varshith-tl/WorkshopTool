@@ -119,3 +119,43 @@ def session_document(  # type: ignore[no-untyped-def]
             "has_next": version.ordinal > current,
         }
     )
+
+
+@router.get("/session/content-url")
+def session_content_url(  # type: ignore[no-untyped-def]
+    participant: CurrentParticipant,
+    session: SessionDep,
+    ordinal: int | None = Query(None, ge=1),
+):
+    """The live document as a content-host URL, plus whether a later one exists.
+
+    Participants never receive raw HTML: the document is rendered from the
+    content host, on its own origin, exactly as it is for facilitators.
+    """
+    from app.config import get_settings
+    from app.services.content_tokens import DEFAULT_TTL_SECONDS, sign_content_token
+
+    version = session.scalar(
+        select(WorkshopVersion)
+        .where(
+            WorkshopVersion.workshop_id == participant.workshop_id,
+            WorkshopVersion.enabled_at.is_not(None),
+        )
+        .order_by(WorkshopVersion.ordinal.desc())
+        .limit(1)
+    )
+    if version is None:
+        raise NotFound("The facilitator has not published anything yet")
+
+    current = ordinal if ordinal is not None else version.ordinal
+    origin = get_settings().content_origin.rstrip("/")
+    token = sign_content_token(str(version.id))
+    return ok(
+        {
+            "url": f"{origin}/v/{version.id}?token={token}",
+            "expires_in": DEFAULT_TTL_SECONDS,
+            "ordinal": version.ordinal,
+            "kind": version.kind,
+            "has_next": version.ordinal > current,
+        }
+    )

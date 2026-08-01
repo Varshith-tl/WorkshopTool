@@ -15,9 +15,10 @@
  * validates every message and makes the authenticated call itself — so no token
  * or workspace id ever exists inside AI-authored code.
  *
- * NOTE: in production this must be served from a separate host (content.<domain>)
- * rather than srcDoc. The opaque origin already holds; the separate host is
- * defence in depth. See PRD §3.2.
+ * The document is served from the CONTENT HOST when a `src` is supplied — a
+ * different origin with no session auth, reached with a short-lived capability
+ * token. `srcDoc` remains the fallback for previews of unsaved content, where
+ * the opaque origin is still doing the real work.
  */
 
 import { useEffect, useRef } from "react";
@@ -74,13 +75,17 @@ function buildDocument(html: string) {
 
 export function DocumentFrame({
   html,
+  src,
   title,
   className,
   style,
   onMessage,
   goToSection,
 }: {
-  html: string;
+  /** Inline fallback. Ignored when `src` is set. */
+  html?: string;
+  /** Content-host URL, including its capability token. Preferred. */
+  src?: string;
   title: string;
   className?: string;
   style?: React.CSSProperties;
@@ -116,7 +121,9 @@ export function DocumentFrame({
       className={className}
       style={style}
       sandbox="allow-scripts"
-      srcDoc={buildDocument(html)}
+      {...(src
+        ? { src }
+        : { srcDoc: buildDocument(html ?? "") })}
     />
   );
 }
