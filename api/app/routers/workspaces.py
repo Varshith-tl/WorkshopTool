@@ -1,0 +1,242 @@
+import re
+import secrets
+import uuid
+from datetime import UTC, datetime
+
+from fastapi import APIRouter
+from sqlalchemy import select
+
+from app.auth import CurrentUser, SessionDep, WorkspaceDep
+from app.envelope import NotFound, ValidationFailed, ok
+from app.models import Membership, PainPoint, Workshop, WorkshopVersion, Workspace
+from app.schemas import (
+    PainPointOut,
+    VersionCreate,
+    VersionOut,
+    WorkshopCreate,
+    WorkshopOut,
+    WorkspaceCreate,
+    WorkspaceOut,
+)
+from app.services.html_validation import HtmlValidationError, check_untrusted_html
+
+router = APIRouter(prefix="/api/v1")
+
+_JOIN_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no look-alikes; read aloud in a room
+
+
+def _slugify(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "workspace"
+
+
+def _unique_slug(session: SessionDep, name: str) -> str:
+    base = _slugify(name)
+    slug = base
+    n = 2
+    while session.scalar(select(Workspace).where(Workspace.slug == slug)):
+        slug = f"{base}-{n}"
+        n += 1
+    return slug
+
+
+def _new_join_code(session: SessionDep) -> str:
+    while True:
+        code = "".join(secrets.choice(_JOIN_ALPHABET) for _ in range(6))
+        if not session.scalar(select(Workshop).where(Workshop.join_code == code)):
+            return code
+
+
+@router.get("/workspaces")
+def list_workspaces(user: CurrentUser, session: SessionDep):  # type: ignore[no-untyped-def]
+    workspaces = session.scalars(
+        select(Workspace)
+        .join(Membership, Membership.workspace_id == Workspace.id)
+        .where(Membership.user_id == user.id)
+        .order_by(Workspace.created_at)
+    ).all()
+    return ok([WorkspaceOut.model_validate(w) for w in workspaces])
+
+
+@router.post("/workspaces", status_code=201)
+def create_workspace(body: WorkspaceCreate, user: CurrentUser, session: SessionDep):  # type: ignore[no-untyped-def]
+    workspace = Workspace(name=body.name, slug=_unique_slug(session, body.name))
+    session.add(workspace)
+    session.flush()
+    session.add(Membership(workspace_id=workspace.id, user_id=user.id, role="admin"))
+    session.commit()
+    return ok(WorkspaceOut.model_validate(workspace), status_code=201)
+
+
+@router.get("/workspaces/{workspace_id}")
+def get_workspace_detail(workspace: WorkspaceDep):  # type: ignore[no-untyped-def]
+    return ok(WorkspaceOut.model_validate(workspace))
+
+
+# --- workshops -------------------------------------------------------------
+
+
+@router.get("/workspaces/{workspace_id}/workshops")
+def list_workshops(workspace: WorkspaceDep, session: SessionDep):  # type: ignore[no-untyped-def]
+    workshops = session.scalars(
+        select(Workshop)
+        .where(Workshop.workspace_id == workspace.id)
+        .order_by(Workshop.created_at.desc())
+    ).all()
+    return ok([WorkshopOut.model_validate(w) for w in workshops])
+
+
+@router.post("/workspaces/{workspace_id}/workshops", status_code=201)
+def create_workshop(body: WorkshopCreate, workspace: WorkspaceDep, session: SessionDep):  # type: ignore[no-untyped-def]
+    workshop = Workshop(
+        workspace_id=workspace.id,
+        title=body.title,
+        scheduled_at=body.scheduled_at,
+        duration_minutes=body.duration_minutes,
+        join_code=_new_join_code(session),
+    )
+    session.add(workshop)
+    session.commit()
+    return ok(WorkshopOut.model_validate(workshop), status_code=201)
+
+
+def _resolve_workshop(
+    session: SessionDep, workspace: Workspace, workshop_id: uuid.UUID
+) -> Workshop:
+    """Always scoped by workspace — resolving by id alone is the classic tenancy hole."""
+    workshop = session.scalar(
+        select(Workshop).where(
+            Workshop.id == workshop_id, Workshop.workspace_id == workspace.id
+        )
+    )
+    if workshop is None:
+        raise NotFound("Workshop not found")
+    return workshop
+
+
+@router.get("/workspaces/{workspace_id}/workshops/{workshop_id}")
+def get_workshop(workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep):  # type: ignore[no-untyped-def]
+    return ok(WorkshopOut.model_validate(_resolve_workshop(session, workspace, workshop_id)))
+
+
+@router.post("/workspaces/{workspace_id}/workshops/{workshop_id}/live")
+def take_live(workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep):  # type: ignore[no-untyped-def]
+    workshop = _resolve_workshop(session, workspace, workshop_id)
+    workshop.status = "live"
+    session.commit()
+    return ok(WorkshopOut.model_validate(workshop))
+
+
+@router.get("/workspaces/{workspace_id}/workshops/{workshop_id}/pain-points")
+def list_pain_points(workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep):  # type: ignore[no-untyped-def]
+    workshop = _resolve_workshop(session, workspace, workshop_id)
+    points = session.scalars(
+        select(PainPoint)
+        .where(PainPoint.workshop_id == workshop.id)
+        .order_by(PainPoint.created_at.desc())
+    ).all()
+    return ok([PainPointOut.model_validate(p) for p in points])
+
+
+# --- versions --------------------------------------------------------------
+
+versions = APIRouter(prefix="/api/v1/workspaces/{workspace_id}/workshops/{workshop_id}/versions")
+
+
+@versions.get("")
+def list_versions(workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep):  # type: ignore[no-untyped-def]
+    workshop = _resolve_workshop(session, workspace, workshop_id)
+    rows = session.scalars(
+        select(WorkshopVersion)
+        .where(WorkshopVersion.workshop_id == workshop.id)
+        .order_by(WorkshopVersion.ordinal)
+    ).all()
+    return ok([VersionOut.model_validate(v) for v in rows])
+
+
+@versions.post("", status_code=201)
+def create_version(  # type: ignore[no-untyped-def]
+    body: VersionCreate, workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep
+):
+    workshop = _resolve_workshop(session, workspace, workshop_id)
+    try:
+        html = check_untrusted_html(body.html)
+    except HtmlValidationError as exc:
+        raise ValidationFailed(str(exc)) from exc
+
+    highest = session.scalar(
+        select(WorkshopVersion.ordinal)
+        .where(WorkshopVersion.workshop_id == workshop.id)
+        .order_by(WorkshopVersion.ordinal.desc())
+        .limit(1)
+    )
+    version = WorkshopVersion(
+        workspace_id=workspace.id,
+        workshop_id=workshop.id,
+        ordinal=(highest or 0) + 1,
+        kind=body.kind,
+        html=html,
+    )
+    session.add(version)
+    session.commit()
+    return ok(VersionOut.model_validate(version), status_code=201)
+
+
+@versions.get("/live")
+def live_version(workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep):  # type: ignore[no-untyped-def]
+    workshop = _resolve_workshop(session, workspace, workshop_id)
+    version = session.scalar(
+        select(WorkshopVersion)
+        .where(WorkshopVersion.workshop_id == workshop.id, WorkshopVersion.enabled_at.is_not(None))
+        .order_by(WorkshopVersion.enabled_at.desc())
+        .limit(1)
+    )
+    if version is None:
+        raise NotFound("No version has been enabled yet")
+    return ok(VersionOut.model_validate(version))
+
+
+@versions.get("/{version_id}")
+def get_version(  # type: ignore[no-untyped-def]
+    version_id: uuid.UUID, workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep
+):
+    version = _resolve_version(session, workspace, workshop_id, version_id)
+    return ok(VersionOut.model_validate(version))
+
+
+@versions.get("/{version_id}/html")
+def get_version_html(  # type: ignore[no-untyped-def]
+    version_id: uuid.UUID, workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep
+):
+    """Raw document for the Edit-mode preview.
+
+    Returned as data rather than served as text/html: the app origin must never
+    serve generated markup. The `content` host does that — Technical PRD §3.2.
+    """
+    version = _resolve_version(session, workspace, workshop_id, version_id)
+    return ok({"html": version.html})
+
+
+@versions.post("/{version_id}/enable")
+def enable_version(  # type: ignore[no-untyped-def]
+    version_id: uuid.UUID, workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep
+):
+    version = _resolve_version(session, workspace, workshop_id, version_id)
+    version.enabled_at = datetime.now(UTC)
+    session.commit()
+    return ok(VersionOut.model_validate(version))
+
+
+def _resolve_version(
+    session: SessionDep, workspace: Workspace, workshop_id: uuid.UUID, version_id: uuid.UUID
+) -> WorkshopVersion:
+    workshop = _resolve_workshop(session, workspace, workshop_id)
+    version = session.scalar(
+        select(WorkshopVersion).where(
+            WorkshopVersion.id == version_id,
+            WorkshopVersion.workshop_id == workshop.id,
+            WorkshopVersion.workspace_id == workspace.id,
+        )
+    )
+    if version is None:
+        raise NotFound("Version not found")
+    return version

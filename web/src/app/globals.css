@@ -1,0 +1,177 @@
+@import "tailwindcss";
+
+/* ---------------------------------------------------------------------------
+   Tilicho design system — tokens are taken verbatim from docs/DESIGN.md.
+   Do not add a colour here that is not in that file. No gradients, no shadows.
+   One Signal-red moment per view; Telemetry green is status only.
+   --------------------------------------------------------------------------- */
+
+@theme {
+  /* Ink / paper */
+  --color-ink: #0a0e16;
+  --color-ink-2: #0f141e;
+  --color-ink-3: #161d29;
+  --color-ink-line: rgb(255 255 255 / 0.09);
+
+  --color-paper: #f2f3f1;
+  --color-paper-2: #fbfbfa;
+  --color-paper-line: rgb(10 14 22 / 0.1);
+
+  /* Accents */
+  --color-signal: #e00917;
+  --color-signal-deep: #7e0a11;
+  --color-telemetry: #39b98a;
+
+  /* Text */
+  --color-text-hi-dark: #ebeef3;
+  --color-text-lo-dark: #8a96a6;
+  --color-text-mute-dark: #5e6a7a;
+  --color-text-hi-light: #11161e;
+  --color-text-lo-light: #525c69;
+  --color-text-mute-light: #8a929c;
+
+  /* Type */
+  --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+
+  /* Layout rhythm */
+  --spacing-gutter: 28px;
+  --spacing-section: 116px;
+  --spacing-section-sm: 78px;
+
+  --breakpoint-participant: 390px;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    line-height: 1.65;
+    background: var(--color-paper);
+    color: var(--color-text-lo-light);
+  }
+
+  ::selection {
+    background: var(--color-signal);
+    color: #fff;
+  }
+
+  /* Keyboard focus stays visible everywhere. Non-negotiable quality floor. */
+  :focus-visible {
+    outline: 2px solid var(--color-signal);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* The measure: body text never exceeds ~70ch, ledes ~56ch. */
+  .measure {
+    max-width: 70ch;
+  }
+  .measure-lede {
+    max-width: 56ch;
+  }
+
+  .shell {
+    max-width: 1180px;
+    margin-inline: auto;
+    padding-inline: var(--spacing-gutter);
+  }
+
+  /* Mono kicker / eyebrow. Must never echo the heading beneath it. */
+  .kicker {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.22em;
+  }
+
+  .meta {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    letter-spacing: 0.04em;
+  }
+
+  .display-1 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    font-size: clamp(38px, 5.4vw, 66px);
+    line-height: 1.02;
+  }
+
+  .display-2 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    font-size: clamp(26px, 3.2vw, 40px);
+    line-height: 1.1;
+    max-width: 20ch;
+  }
+
+  .display-3 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    font-size: 19px;
+    line-height: 1.25;
+  }
+
+  /* The red left-accent wipe. The brand's one hover gesture — used on rows only. */
+  .wipe {
+    position: relative;
+    transition: background-color 160ms ease;
+  }
+  .wipe::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: 2px;
+    background: var(--color-signal);
+    transform: scaleY(0);
+    transform-origin: top;
+    transition: transform 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  .wipe:hover::before,
+  .wipe:focus-within::before {
+    transform: scaleY(1);
+  }
+
+  /* Oversized ghost numeral. Only where the content is genuinely a sequence. */
+  .ghost-numeral {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: clamp(120px, 22vw, 320px);
+    line-height: 0.8;
+    letter-spacing: -0.04em;
+    opacity: 0.04;
+    user-select: none;
+    pointer-events: none;
+  }
+}
+
+@layer utilities {
+  .hairline-dark {
+    border-color: var(--color-ink-line);
+  }
+  .hairline-light {
+    border-color: var(--color-paper-line);
+  }
+}

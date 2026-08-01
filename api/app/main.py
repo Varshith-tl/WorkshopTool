@@ -1,0 +1,39 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.config import get_settings
+from app.envelope import ok, register_error_handlers
+from app.routers import participants, workspaces
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(
+        title="Enterprise AI Workshop API",
+        version="0.1.0",
+        description=(
+            "Every response uses the { success, data, error } envelope. "
+            "See docs/TECHNICAL-PRD.md."
+        ),
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=get_settings().cors_origin_list,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    register_error_handlers(app)
+    app.include_router(workspaces.router)
+    app.include_router(workspaces.versions)
+    app.include_router(participants.router)
+
+    @app.get("/health")
+    def health():  # type: ignore[no-untyped-def]
+        return ok({"status": "ok"})
+
+    return app
+
+
+app = create_app()

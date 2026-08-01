@@ -1,0 +1,75 @@
+"""Test fixtures.
+
+Tests run against SQLite in-memory by default so the suite is runnable without a
+local Postgres. Set TEST_DATABASE_URL to a Postgres URL to run the same suite
+against the real engine — do that in CI, because SQLite does not enforce
+everything Postgres does.
+"""
+
+import os
+from collections.abc import Iterator
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.db import Base, get_session
+from app.main import create_app
+from app.models import Membership, User, Workspace
+
+
+@pytest.fixture(name="engine")
+def engine_fixture():  # type: ignore[no-untyped-def]
+    url = os.environ.get("TEST_DATABASE_URL")
+    if url:
+        engine = create_engine(url)
+    else:
+        engine = create_engine(
+            "sqlite://",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
+    Base.metadata.create_all(engine)
+    yield engine
+    Base.metadata.drop_all(engine)
+    engine.dispose()
+
+
+@pytest.fixture(name="session")
+def session_fixture(engine) -> Iterator[Session]:  # type: ignore[no-untyped-def]
+    factory = sessionmaker(bind=engine, expire_on_commit=False)
+    with factory() as session:
+        yield session
+
+
+@pytest.fixture(name="client")
+def client_fixture(session: Session) -> Iterator[TestClient]:
+    app = create_app()
+
+    def override_get_session() -> Iterator[Session]:
+        yield session
+
+    app.dependency_overrides[get_session] = override_get_session
+    with TestClient(app, base_url="https://testserver") as client:
+        yield client
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture(name="make_workspace")
+def make_workspace_fixture(session: Session):  # type: ignore[no-untyped-def]
+    """Create a workspace with a facilitator, returning (workspace, user)."""
+
+    def _make(name: str, email: str) -> tuple[Workspace, User]:
+        workspace = Workspace(name=name, slug=name.lower().replace(" ", "-"))
+        user = User(email=email, name=email.split("@")[0])
+        session.add_all([workspace, user])
+        session.flush()
+        session.add(
+            Membership(workspace_id=workspace.id, user_id=user.id, role="facilitator")
+        )
+        session.commit()
+        return workspace, user
+
+    return _make
