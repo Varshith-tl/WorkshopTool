@@ -24,9 +24,11 @@ Postgres for anything beyond local exploration.
 ```bash
 # API — http://localhost:8000  (docs at /docs)
 cd api
-cp .env.example .env          # SQLite by default; point at Postgres when you have one
 uv sync
-uv run python scripts/seed_dev.py   # creates tables + a dev staff user
+uv run python scripts/local_postgres.py   # rootless PostgreSQL 16, prints a URL
+cp .env.example .env                      # paste that URL as DATABASE_URL
+uv run alembic upgrade head
+uv run python scripts/seed_dev.py         # a dev staff user
 uv run uvicorn app.main:app --reload
 
 # Web — http://localhost:3000
@@ -36,11 +38,9 @@ npm install
 npm run dev
 ```
 
-With Postgres, use migrations instead of the seed script's `create_all`:
-
-```bash
-uv run --directory api alembic upgrade head
-```
+`scripts/local_postgres.py` runs a real PostgreSQL as your own user — no Docker, no
+admin, no port conflict with a system Postgres (it listens on a Unix socket only).
+Stop it with `--stop`. Production is Cloud SQL; this is for development and CI.
 
 ## Try the whole loop
 
@@ -55,11 +55,18 @@ uv run --directory api alembic upgrade head
 ## Checks
 
 ```bash
-uv run --directory api pytest        # 39 tests
+uv run --directory api pytest        # 86 tests on SQLite
 uv run --directory api ruff check .
 npm --prefix web run typecheck
 npm --prefix web run build
+
+# The full 89, including LISTEN/NOTIFY, need a real Postgres:
+cd api && uv run python scripts/local_postgres.py
+TEST_DATABASE_URL='<the URL it prints>' uv run pytest
 ```
+
+The three `test_postgres_notify.py` tests **skip** without `TEST_DATABASE_URL`. They
+are the only place `PostgresBus` is proven, so run them before trusting realtime.
 
 ## What is not built yet
 
@@ -68,6 +75,7 @@ being built separately and plug into `api/app/agents/base.py` — the `AgentRunn
 protocol. `StubAgentRunner` returns correctly-shaped fixtures so the product is
 buildable and demoable without them.
 
-Also not yet built: Google SSO (a dev header stands in), SSE realtime, the `content`
-host for serving generated documents, and everything from Phase 5 onward in the
-Technical PRD.
+Also not yet built: the Google SSO exchange (a dev header stands in; invitations and
+memberships are done), the SSE endpoint itself (the cursor feed and both bus
+implementations exist and clients poll it), the separate `content` host for serving
+generated documents, and the clustering / economics / proposal agents.

@@ -111,9 +111,12 @@ class PostgresBus(PollingBus):
         )
         from sqlalchemy import text
 
+        # pg_notify(), not NOTIFY: the latter is a utility command and cannot
+        # take bind parameters, so interpolating the payload would be the only
+        # alternative — and that is an injection waiting to happen.
         session.execute(
-            text(f"NOTIFY {self.CHANNEL}, :msg"),
-            {"msg": f"{event.workshop_id}:{event.seq}"},
+            text("SELECT pg_notify(:channel, :msg)"),
+            {"channel": self.CHANNEL, "msg": f"{event.workshop_id}:{event.seq}"},
         )
         session.commit()
         return event
