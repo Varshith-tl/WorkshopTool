@@ -1,0 +1,373 @@
+"""Google AI Lab (Phase 4) and collaborative prioritization (Phase 6).
+
+The lab holds exercises, deep links into Google's own surfaces, and participant
+reflections. It never proxies a prompt — see Technical PRD §10 for why that is
+an architectural decision rather than a gap.
+"""
+
+import uuid
+
+from fastapi import APIRouter
+from sqlalchemy import func, select
+
+from app.auth import CurrentParticipant, SessionDep, WorkspaceDep
+from app.envelope import Conflict, NotFound, ok
+from app.models import (
+    Exercise,
+    ExerciseSubmission,
+    Opportunity,
+    Participant,
+    Score,
+)
+from app.realtime import get_bus
+from app.routers.workspaces import _resolve_workshop
+from app.schemas import (
+    DIMENSIONS,
+    ExerciseCreate,
+    ExerciseOut,
+    OpportunityCreate,
+    ReflectionCreate,
+    ReflectionOut,
+    ScoreSubmission,
+)
+
+facilitator = APIRouter(prefix="/api/v1/workspaces/{workspace_id}/workshops/{workshop_id}")
+participant = APIRouter(prefix="/api/v1")
+
+
+# --- exercises: facilitator -------------------------------------------------
+
+
+@facilitator.post("/exercises", status_code=201)
+def create_exercise(  # type: ignore[no-untyped-def]
+    body: ExerciseCreate, workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep
+):
+    workshop = _resolve_workshop(session, workspace, workshop_id)
+    count = session.scalar(
+        select(func.count(Exercise.id)).where(Exercise.workshop_id == workshop.id)
+    )
+    exercise = Exercise(
+        workspace_id=workspace.id,
+        workshop_id=workshop.id,
+        position=count or 0,
+        **body.model_dump(),
+    )
+    session.add(exercise)
+    session.commit()
+    return ok(ExerciseOut.model_validate(exercise), status_code=201)
+
+
+@facilitator.get("/exercises")
+def list_exercises(workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep):  # type: ignore[no-untyped-def]
+    workshop = _resolve_workshop(session, workspace, workshop_id)
+    rows = session.scalars(
+        select(Exercise).where(Exercise.workshop_id == workshop.id).order_by(Exercise.position)
+    ).all()
+    return ok([ExerciseOut.model_validate(e) for e in rows])
+
+
+@facilitator.get("/exercises/progress")
+def exercise_progress(workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep):  # type: ignore[no-untyped-def]
+    """Who has finished what — the facilitator's cue to move the room on."""
+    workshop = _resolve_workshop(session, workspace, workshop_id)
+    participants = session.scalar(
+        select(func.count(Participant.id)).where(Participant.workshop_id == workshop.id)
+    )
+    rows = session.scalars(
+        select(Exercise).where(Exercise.workshop_id == workshop.id).order_by(Exercise.position)
+    ).all()
+    return ok(
+        [
+            {
+                "exercise_id": exercise.id,
+                "title": exercise.title,
+                "is_active": exercise.is_active,
+                "completed": session.scalar(
+                    select(func.count(ExerciseSubmission.id)).where(
+                        ExerciseSubmission.exercise_id == exercise.id
+                    )
+                ),
+                "participants": participants or 0,
+            }
+            for exercise in rows
+        ]
+    )
+
+
+def _resolve_exercise(session, workspace, workshop_id, exercise_id) -> Exercise:  # type: ignore[no-untyped-def]
+    workshop = _resolve_workshop(session, workspace, workshop_id)
+    exercise = session.scalar(
+        select(Exercise).where(
+            Exercise.id == exercise_id, Exercise.workshop_id == workshop.id
+        )
+    )
+    if exercise is None:
+        raise NotFound("Exercise not found")
+    return exercise
+
+
+@facilitator.post("/exercises/{exercise_id}/activate")
+def activate_exercise(  # type: ignore[no-untyped-def]
+    exercise_id: uuid.UUID, workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep
+):
+    exercise = _resolve_exercise(session, workspace, workshop_id, exercise_id)
+    exercise.is_active = True
+    session.commit()
+    get_bus().publish(
+        session,
+        workspace_id=workspace.id,
+        workshop_id=exercise.workshop_id,
+        kind="exercise.activated",
+        payload={"exercise_id": str(exercise.id)},
+    )
+    return ok(ExerciseOut.model_validate(exercise))
+
+
+@facilitator.post("/exercises/{exercise_id}/deactivate")
+def deactivate_exercise(  # type: ignore[no-untyped-def]
+    exercise_id: uuid.UUID, workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep
+):
+    exercise = _resolve_exercise(session, workspace, workshop_id, exercise_id)
+    exercise.is_active = False
+    session.commit()
+    return ok(ExerciseOut.model_validate(exercise))
+
+
+@facilitator.get("/exercises/{exercise_id}/submissions")
+def list_submissions(  # type: ignore[no-untyped-def]
+    exercise_id: uuid.UUID, workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep
+):
+    exercise = _resolve_exercise(session, workspace, workshop_id, exercise_id)
+    rows = session.scalars(
+        select(ExerciseSubmission)
+        .where(ExerciseSubmission.exercise_id == exercise.id)
+        .order_by(ExerciseSubmission.created_at)
+    ).all()
+    return ok([ReflectionOut.model_validate(r) for r in rows])
+
+
+# --- exercises: participant -------------------------------------------------
+
+
+@participant.get("/session/exercises")
+def session_exercises(participant_: CurrentParticipant, session: SessionDep):  # type: ignore[no-untyped-def]
+    rows = session.scalars(
+        select(Exercise)
+        .where(Exercise.workshop_id == participant_.workshop_id, Exercise.is_active.is_(True))
+        .order_by(Exercise.position)
+    ).all()
+    return ok([ExerciseOut.model_validate(e) for e in rows])
+
+
+@participant.post("/session/exercises/{exercise_id}/reflection", status_code=201)
+def submit_reflection(  # type: ignore[no-untyped-def]
+    exercise_id: uuid.UUID,
+    body: ReflectionCreate,
+    participant_: CurrentParticipant,
+    session: SessionDep,
+):
+    exercise = session.scalar(
+        select(Exercise).where(
+            Exercise.id == exercise_id, Exercise.workshop_id == participant_.workshop_id
+        )
+    )
+    if exercise is None:
+        raise NotFound("Exercise not found")
+    if not exercise.is_active:
+        raise Conflict("exercise_not_active", "The facilitator has not started this exercise")
+
+    submission = session.scalar(
+        select(ExerciseSubmission).where(
+            ExerciseSubmission.exercise_id == exercise.id,
+            ExerciseSubmission.participant_id == participant_.id,
+        )
+    )
+    if submission is None:
+        submission = ExerciseSubmission(
+            workspace_id=participant_.workspace_id,
+            exercise_id=exercise.id,
+            participant_id=participant_.id,
+            **body.model_dump(),
+        )
+        session.add(submission)
+    else:
+        for field, value in body.model_dump().items():
+            setattr(submission, field, value)
+    session.commit()
+
+    get_bus().publish(
+        session,
+        workspace_id=participant_.workspace_id,
+        workshop_id=participant_.workshop_id,
+        kind="exercise.completed",
+        payload={"exercise_id": str(exercise.id)},
+    )
+    return ok(ReflectionOut.model_validate(submission), status_code=201)
+
+
+# --- opportunities and scoring ---------------------------------------------
+
+
+def _score_summary(session, opportunity: Opportunity) -> dict:  # type: ignore[no-untyped-def]
+    """Facilitator overrides beat the room; the room beats the AI pre-fill.
+
+    Averaging across sources would let one facilitator adjustment be diluted by
+    thirty participants, which is the opposite of an override.
+    """
+    for source in ("facilitator", "participant", "ai"):
+        rows = session.scalars(
+            select(Score).where(
+                Score.opportunity_id == opportunity.id, Score.source == source
+            )
+        ).all()
+        if rows:
+            average = sum(r.value for r in rows) / len(rows)
+            participants = len({r.participant_id for r in rows if r.participant_id})
+            return {
+                "score": round(average, 2),
+                "score_source": source,
+                "participant_count": participants,
+            }
+    return {"score": None, "score_source": None, "participant_count": 0}
+
+
+def _opportunity_payload(session, opportunity: Opportunity) -> dict:  # type: ignore[no-untyped-def]
+    return {
+        "id": opportunity.id,
+        "title": opportunity.title,
+        "summary": opportunity.summary,
+        "created_at": opportunity.created_at,
+        **_score_summary(session, opportunity),
+    }
+
+
+@facilitator.post("/opportunities", status_code=201)
+def create_opportunity(  # type: ignore[no-untyped-def]
+    body: OpportunityCreate, workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep
+):
+    workshop = _resolve_workshop(session, workspace, workshop_id)
+    opportunity = Opportunity(
+        workspace_id=workspace.id,
+        workshop_id=workshop.id,
+        title=body.title,
+        summary=body.summary,
+    )
+    session.add(opportunity)
+    session.commit()
+    return ok(_opportunity_payload(session, opportunity), status_code=201)
+
+
+@facilitator.get("/opportunities")
+def list_opportunities(workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep):  # type: ignore[no-untyped-def]
+    workshop = _resolve_workshop(session, workspace, workshop_id)
+    rows = session.scalars(
+        select(Opportunity).where(Opportunity.workshop_id == workshop.id)
+    ).all()
+    payloads = [_opportunity_payload(session, o) for o in rows]
+    # Unscored opportunities sort last rather than first.
+    payloads.sort(key=lambda p: (p["score"] is None, -(p["score"] or 0), p["title"]))
+    return ok(payloads)
+
+
+def _resolve_opportunity(session, workspace, workshop_id, opportunity_id) -> Opportunity:  # type: ignore[no-untyped-def]
+    workshop = _resolve_workshop(session, workspace, workshop_id)
+    opportunity = session.scalar(
+        select(Opportunity).where(
+            Opportunity.id == opportunity_id, Opportunity.workshop_id == workshop.id
+        )
+    )
+    if opportunity is None:
+        raise NotFound("Opportunity not found")
+    return opportunity
+
+
+@facilitator.get("/opportunities/{opportunity_id}")
+def get_opportunity(  # type: ignore[no-untyped-def]
+    opportunity_id: uuid.UUID,
+    workshop_id: uuid.UUID,
+    workspace: WorkspaceDep,
+    session: SessionDep,
+):
+    opportunity = _resolve_opportunity(session, workspace, workshop_id, opportunity_id)
+    return ok(_opportunity_payload(session, opportunity))
+
+
+def _replace_scores(  # type: ignore[no-untyped-def]
+    session,
+    opportunity: Opportunity,
+    scores: dict[str, int],
+    source: str,
+    participant_id: uuid.UUID | None,
+) -> None:
+    existing = session.scalars(
+        select(Score).where(
+            Score.opportunity_id == opportunity.id,
+            Score.source == source,
+            Score.participant_id == participant_id,
+        )
+    ).all()
+    by_dimension = {row.dimension: row for row in existing}
+    for dimension in DIMENSIONS:
+        value = scores[dimension]
+        row = by_dimension.get(dimension)
+        if row is None:
+            session.add(
+                Score(
+                    workspace_id=opportunity.workspace_id,
+                    opportunity_id=opportunity.id,
+                    dimension=dimension,
+                    value=value,
+                    source=source,
+                    participant_id=participant_id,
+                )
+            )
+        else:
+            row.value = value
+    session.commit()
+
+
+@facilitator.post("/opportunities/{opportunity_id}/scores")
+def facilitator_score(  # type: ignore[no-untyped-def]
+    opportunity_id: uuid.UUID,
+    body: ScoreSubmission,
+    workshop_id: uuid.UUID,
+    workspace: WorkspaceDep,
+    session: SessionDep,
+):
+    opportunity = _resolve_opportunity(session, workspace, workshop_id, opportunity_id)
+    _replace_scores(session, opportunity, body.scores, "facilitator", None)
+    return ok(_opportunity_payload(session, opportunity))
+
+
+@participant.get("/session/opportunities")
+def session_opportunities(participant_: CurrentParticipant, session: SessionDep):  # type: ignore[no-untyped-def]
+    rows = session.scalars(
+        select(Opportunity).where(Opportunity.workshop_id == participant_.workshop_id)
+    ).all()
+    return ok([{"id": o.id, "title": o.title, "summary": o.summary} for o in rows])
+
+
+@participant.post("/session/opportunities/{opportunity_id}/scores")
+def participant_score(  # type: ignore[no-untyped-def]
+    opportunity_id: uuid.UUID,
+    body: ScoreSubmission,
+    participant_: CurrentParticipant,
+    session: SessionDep,
+):
+    opportunity = session.scalar(
+        select(Opportunity).where(
+            Opportunity.id == opportunity_id,
+            Opportunity.workshop_id == participant_.workshop_id,
+        )
+    )
+    if opportunity is None:
+        raise NotFound("Opportunity not found")
+    _replace_scores(session, opportunity, body.scores, "participant", participant_.id)
+    get_bus().publish(
+        session,
+        workspace_id=participant_.workspace_id,
+        workshop_id=participant_.workshop_id,
+        kind="opportunity.scored",
+        payload={"opportunity_id": str(opportunity.id)},
+    )
+    return ok({"opportunity_id": opportunity.id})

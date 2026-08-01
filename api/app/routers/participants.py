@@ -4,12 +4,13 @@ Participants never see a workspace id and never send one. Everything is derived
 from the workshop their signed cookie is scoped to.
 """
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Query, Response
 from sqlalchemy import select
 
 from app.auth import CurrentParticipant, SessionDep, issue_participant_cookie
 from app.envelope import Conflict, NotFound, ok
 from app.models import PainPoint, Participant, Workshop, WorkshopVersion
+from app.realtime import get_bus
 from app.schemas import JoinRequest, PainPointCreate, PainPointOut, ParticipantOut
 
 router = APIRouter(prefix="/api/v1")
@@ -65,6 +66,14 @@ def submit_pain_point(  # type: ignore[no-untyped-def]
     )
     session.add(point)
     session.commit()
+
+    get_bus().publish(
+        session,
+        workspace_id=participant.workspace_id,
+        workshop_id=participant.workshop_id,
+        kind="pain_point.created",
+        payload={"category": point.category},
+    )
     return ok(PainPointOut.model_validate(point), status_code=201)
 
 
@@ -79,7 +88,11 @@ def my_pain_points(participant: CurrentParticipant, session: SessionDep):  # typ
 
 
 @router.get("/session/document")
-def session_document(participant: CurrentParticipant, session: SessionDep):  # type: ignore[no-untyped-def]
+def session_document(  # type: ignore[no-untyped-def]
+    participant: CurrentParticipant,
+    session: SessionDep,
+    ordinal: int | None = Query(None, ge=1),
+):
     """The currently enabled document for this participant's workshop.
 
     "Next" in the participant UI is simply: a later enabled version exists.
@@ -95,4 +108,14 @@ def session_document(participant: CurrentParticipant, session: SessionDep):  # t
     )
     if version is None:
         raise NotFound("The facilitator has not published anything yet")
-    return ok({"html": version.html, "ordinal": version.ordinal, "kind": version.kind})
+
+    # "Next" is simply: an enabled version later than the one you are looking at.
+    current = ordinal if ordinal is not None else version.ordinal
+    return ok(
+        {
+            "html": version.html,
+            "ordinal": version.ordinal,
+            "kind": version.kind,
+            "has_next": version.ordinal > current,
+        }
+    )

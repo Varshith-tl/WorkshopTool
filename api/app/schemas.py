@@ -7,8 +7,9 @@ generates the frontend's TypeScript types via `npm run gen:api`.
 import uuid
 from datetime import datetime
 from typing import Literal
+from urllib.parse import urlparse
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 PainPointCategory = Literal[
     "pain_point",
@@ -51,6 +52,7 @@ class WorkshopOut(ORMModel):
     status: str
     scheduled_at: datetime | None
     duration_minutes: int | None
+    access_expires_at: datetime | None
     created_at: datetime
 
 
@@ -94,3 +96,239 @@ class PainPointOut(ORMModel):
     category: str
     source: str
     created_at: datetime
+
+
+# --- realtime ---------------------------------------------------------------
+
+
+class EventOut(ORMModel):
+    seq: int
+    kind: str
+    payload: dict
+    created_at: datetime
+
+
+class EventFeed(BaseModel):
+    events: list[EventOut]
+    cursor: int
+
+
+# --- polls ------------------------------------------------------------------
+
+
+class PollCreate(BaseModel):
+    question: str = Field(min_length=1, max_length=500)
+    # Two options is the floor: a one-option poll is not a question.
+    options: list[str] = Field(min_length=2, max_length=8)
+
+
+class PollOptionOut(ORMModel):
+    id: uuid.UUID
+    label: str
+
+
+class PollOptionResult(PollOptionOut):
+    votes: int
+
+
+class PollOut(ORMModel):
+    id: uuid.UUID
+    question: str
+    status: str
+    created_at: datetime
+    options: list[PollOptionOut]
+
+
+class PollResultOut(ORMModel):
+    id: uuid.UUID
+    question: str
+    status: str
+    options: list[PollOptionResult]
+
+
+class VoteRequest(BaseModel):
+    option_id: uuid.UUID
+
+
+# --- questions --------------------------------------------------------------
+
+QuestionStatus = Literal["open", "answered", "dismissed"]
+
+
+class QuestionCreate(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+
+
+class QuestionStatusUpdate(BaseModel):
+    status: QuestionStatus
+
+
+class QuestionOut(ORMModel):
+    id: uuid.UUID
+    text: str
+    status: str
+    created_at: datetime
+
+
+# --- Google AI Lab ----------------------------------------------------------
+
+LabSurface = Literal["gemini", "ai_studio", "notebooklm"]
+
+# The lab links out to Google's own products. Anything else is a mistake, not a
+# preference — Technical PRD §10.
+ALLOWED_LAB_HOSTS = (
+    "gemini.google.com",
+    "aistudio.google.com",
+    "notebooklm.google.com",
+    "labs.google",
+)
+
+
+class ExerciseCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+    instructions: str = Field(min_length=1)
+    surface: LabSurface
+    deep_link: str = Field(min_length=1, max_length=1000)
+    suggested_prompt: str | None = None
+
+    @field_validator("deep_link")
+    @classmethod
+    def _must_be_a_google_surface(cls, value: str) -> str:
+        host = urlparse(value).hostname or ""
+        if host not in ALLOWED_LAB_HOSTS:
+            raise ValueError(
+                f"deep_link must point at a Google AI surface ({', '.join(ALLOWED_LAB_HOSTS)})"
+            )
+        return value
+
+
+class ExerciseOut(ORMModel):
+    id: uuid.UUID
+    title: str
+    instructions: str
+    surface: str
+    deep_link: str
+    suggested_prompt: str | None
+    is_active: bool
+    created_at: datetime
+
+
+class ReflectionCreate(BaseModel):
+    what_i_tried: str = Field(min_length=1, max_length=4000)
+    what_i_noticed: str = Field(min_length=1, max_length=4000)
+    where_it_applies: str | None = Field(default=None, max_length=4000)
+
+
+class ReflectionOut(ORMModel):
+    id: uuid.UUID
+    exercise_id: uuid.UUID
+    what_i_tried: str
+    what_i_noticed: str
+    where_it_applies: str | None
+    created_at: datetime
+
+
+# --- prioritization ---------------------------------------------------------
+
+DIMENSIONS = (
+    "business_value",
+    "strategic_alignment",
+    "technical_feasibility",
+    "organizational_readiness",
+    "risk",
+    "expected_impact",
+)
+
+Dimension = Literal[
+    "business_value",
+    "strategic_alignment",
+    "technical_feasibility",
+    "organizational_readiness",
+    "risk",
+    "expected_impact",
+]
+
+
+class OpportunityCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+    summary: str | None = None
+
+
+class ScoreSubmission(BaseModel):
+    """All six dimensions, 1-5. Partial scoring would make rankings incomparable."""
+
+    scores: dict[Dimension, int]
+
+    @field_validator("scores")
+    @classmethod
+    def _complete_and_in_range(cls, value: dict[str, int]) -> dict[str, int]:
+        missing = set(DIMENSIONS) - set(value)
+        if missing:
+            raise ValueError(f"missing dimensions: {', '.join(sorted(missing))}")
+        for dimension, score in value.items():
+            if not 1 <= score <= 5:
+                raise ValueError(f"{dimension} must be between 1 and 5, got {score}")
+        return value
+
+
+class OpportunityOut(ORMModel):
+    id: uuid.UUID
+    title: str
+    summary: str | None
+    score: float | None
+    score_source: str | None
+    participant_count: int
+    created_at: datetime
+
+
+# --- foundations ------------------------------------------------------------
+
+
+class InvitationCreate(BaseModel):
+    email: EmailStr
+    role: Literal["admin", "facilitator"] = "facilitator"
+
+
+class InvitationOut(ORMModel):
+    id: uuid.UUID
+    email: str
+    role: str
+    expires_at: datetime
+    accepted_at: datetime | None
+    revoked_at: datetime | None
+    created_at: datetime
+
+
+class AcceptInvitation(BaseModel):
+    token: str = Field(min_length=10)
+    name: str = Field(min_length=1, max_length=200)
+
+
+class CloseWorkshop(BaseModel):
+    # PRD 7.4 calls the post-session window configurable.
+    access_days: int = Field(default=30, ge=0, le=365)
+
+
+class DocumentOut(ORMModel):
+    id: uuid.UUID
+    filename: str
+    content_type: str
+    size_bytes: int
+    extraction_status: str
+    extracted_text: str | None
+    created_at: datetime
+
+
+class ResearchSeed(BaseModel):
+    fields: dict[str, str] = Field(min_length=1)
+
+
+class ResearchFieldUpdate(BaseModel):
+    value: str = Field(min_length=1)
+
+
+class ResearchFieldOut(ORMModel):
+    path: str
+    value: str
+    source: str
+    edited_at: datetime | None

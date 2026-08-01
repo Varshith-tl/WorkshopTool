@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.envelope import ok, register_error_handlers
-from app.routers import participants, workspaces
+from app.routers import foundations, lab, live, participants, workspaces
 
 
 def create_app() -> FastAPI:
@@ -28,6 +28,11 @@ def create_app() -> FastAPI:
     app.include_router(workspaces.router)
     app.include_router(workspaces.versions)
     app.include_router(participants.router)
+    app.include_router(live.facilitator)
+    app.include_router(live.participant)
+    app.include_router(lab.facilitator)
+    app.include_router(lab.participant)
+    app.include_router(foundations.router)
 
     @app.get("/health")
     def health():  # type: ignore[no-untyped-def]

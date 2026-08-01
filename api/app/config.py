@@ -21,6 +21,12 @@ class Settings(BaseSettings):
     # Only images from this prefix may appear in generated documents.
     asset_url_prefix: str = "https://storage.googleapis.com/"
 
+    # Local document storage root. Ignored when gcs_bucket is set.
+    local_storage_dir: str = "./var/uploads"
+
+    # GCS bucket for uploads and generated documents. Empty = local disk.
+    gcs_bucket: str = ""
+
     # Browser origins allowed to call the API with credentials. Comma-separated.
     cors_origins: str = "http://localhost:3000"
 
