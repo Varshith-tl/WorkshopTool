@@ -1,6 +1,8 @@
 ---
 active: []
 last_reset: 2026-08-01
+last_handoff: 2026-08-01T13:05:00Z
+estimated_sessions_remaining: 3
 ---
 
 # Active Tickets

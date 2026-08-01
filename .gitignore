@@ -17,6 +17,10 @@ __pycache__/
 .env.*
 !.env.example
 
+# service-account keys — long-lived secrets, never commit
+*-key.json
+*-credentials.json
+
 # session artifacts
 docs/sessions/*.log
 docs/sessions/_token-ledger.jsonl
