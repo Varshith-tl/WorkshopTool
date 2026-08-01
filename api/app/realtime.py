@@ -109,6 +109,14 @@ class PostgresBus(PollingBus):
             kind=kind,
             payload=payload,
         )
+
+        # Follow the connection we were handed, not global config: the session
+        # may be bound to a different engine than settings.database_url names
+        # (tests do exactly that). Without this the NOTIFY explodes on SQLite.
+        bind = session.get_bind()
+        if bind.dialect.name != "postgresql":
+            return event
+
         from sqlalchemy import text
 
         # pg_notify(), not NOTIFY: the latter is a utility command and cannot

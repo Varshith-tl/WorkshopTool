@@ -31,6 +31,7 @@ BIN = Path(pgserver.__file__).parent / "pginstall" / "bin"
 DATA_DIR = Path.home() / ".local" / "share" / "enterprise-ai-workshop" / "pgdata"
 LOG_FILE = DATA_DIR.parent / "postgres.log"
 DATABASE = "workshop"
+TEST_DATABASE = "workshop_test"
 
 
 def _run(*args: str) -> subprocess.CompletedProcess[str]:
@@ -64,17 +65,22 @@ def start() -> str:
             sys.exit(f"pg_ctl start failed:\n{result.stdout}\n{result.stderr}")
         print("started")
 
-    exists = _run(
-        BIN / "psql", "-h", DATA_DIR, "-U", "postgres", "-d", "postgres", "-tAc",
-        f"SELECT 1 FROM pg_database WHERE datname='{DATABASE}'",
-    )
-    if exists.stdout.strip() != "1":
-        created = _run(BIN / "createdb", "-h", DATA_DIR, "-U", "postgres", DATABASE)
-        if created.returncode != 0:
-            sys.exit(f"createdb failed:\n{created.stderr}")
-        print(f"created database {DATABASE}")
+    for name in (DATABASE, TEST_DATABASE):
+        exists = _run(
+            BIN / "psql", "-h", DATA_DIR, "-U", "postgres", "-d", "postgres", "-tAc",
+            f"SELECT 1 FROM pg_database WHERE datname='{name}'",
+        )
+        if exists.stdout.strip() != "1":
+            created = _run(BIN / "createdb", "-h", DATA_DIR, "-U", "postgres", name)
+            if created.returncode != 0:
+                sys.exit(f"createdb failed:\n{created.stderr}")
+            print(f"created database {name}")
 
     return f"postgresql+psycopg://postgres@/{DATABASE}?host={DATA_DIR}"
+
+
+def test_url() -> str:
+    return f"postgresql+psycopg://postgres@/{TEST_DATABASE}?host={DATA_DIR}"
 
 
 def stop() -> None:
@@ -93,3 +99,5 @@ if __name__ == "__main__":
         url = start()
         print("\nPostgres is running. Put this in api/.env:\n")
         print(f"DATABASE_URL={url}\n")
+        print("For the Postgres-only tests (a SEPARATE database — the suite drops tables):\n")
+        print(f"TEST_DATABASE_URL={test_url()}\n")

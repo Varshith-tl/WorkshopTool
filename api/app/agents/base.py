@@ -11,6 +11,12 @@ Two rules that come from the PRD and are easy to lose in an implementation:
    then a no-tools structuring stage with `output_schema`. Gemini returns
    400 INVALID_ARGUMENT when one agent holds both `google_search` and
    `output_schema` (§6.3).
+
+1a. A `connected` workshop passes `prior_research` — what earlier sessions with
+   this customer already established. The agent's job is then the *delta*: what
+   has changed, what was never covered, what the room has since contributed.
+   Re-deriving what is already known wastes a search budget and produces a
+   workshop that reads like a rerun.
 2. `generate` and `edit` output is untrusted. It goes through
    `app.services.html_validation` before it is stored (§3.6).
 """
@@ -25,10 +31,28 @@ JobKind = Literal["research", "generate", "edit", "cluster", "economics", "propo
 
 
 @dataclass(frozen=True)
+class PriorWorkshop:
+    """One earlier session a connected workshop builds on.
+
+    Everything stays attributed: a follow-up room will ask "who said that?", and
+    an agent that merges away the provenance makes that unanswerable.
+    """
+
+    workshop_id: uuid.UUID
+    title: str
+    research: dict[str, str] = field(default_factory=dict)
+    pain_points: list[str] = field(default_factory=list)
+    opportunities: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
 class AgentRequest:
     kind: JobKind
     workspace_id: uuid.UUID
     payload: dict[str, Any] = field(default_factory=dict)
+    # Empty for a `new` workshop; populated for a `connected` one. Built by
+    # GET /workspaces/{id}/workshops/{id}/research-context.
+    prior_research: list[PriorWorkshop] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -54,10 +78,33 @@ class StubAgentRunner:
         handler = getattr(self, f"_{request.kind}", None)
         if handler is None:  # pragma: no cover - guarded by JobKind
             raise NotImplementedError(f"No stub for agent kind {request.kind!r}")
+        if request.kind == "research":
+            return AgentResult(
+                kind=request.kind, output=self._research(request.payload, request.prior_research)
+            )
         return AgentResult(kind=request.kind, output=handler(request.payload))
 
-    def _research(self, payload: dict[str, Any]) -> dict[str, Any]:
+    def _research(
+        self, payload: dict[str, Any], prior: list[PriorWorkshop] | None = None
+    ) -> dict[str, Any]:
         company = payload.get("company_name", "the customer")
+        prior = prior or []
+        if prior:
+            # Echoed so a caller can see the context arrived. The real agent
+            # researches the delta rather than restating this.
+            return {
+                "company_overview": f"{company}: stub follow-up building on "
+                f"{len(prior)} earlier session(s).",
+                "builds_on": [p.title for p in prior],
+                "carried_forward": sorted(
+                    {key for p in prior for key in p.research},
+                ),
+                "industry_analysis": "Stub delta analysis.",
+                "business_challenges": [],
+                "existing_ai_initiatives": [],
+                "recommended_capabilities": [],
+                "facilitator_briefing": "Stub follow-up briefing.",
+            }
         return {
             "company_overview": f"{company} is a stub company profile awaiting the research agent.",
             "industry_analysis": "Stub industry analysis.",

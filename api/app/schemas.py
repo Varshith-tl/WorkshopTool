@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Literal
 from urllib.parse import urlparse
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 PainPointCategory = Literal[
     "pain_point",
@@ -38,10 +38,27 @@ class WorkspaceOut(ORMModel):
     created_at: datetime
 
 
+WorkshopOrigin = Literal["new", "connected"]
+
+
 class WorkshopCreate(BaseModel):
     title: str = Field(min_length=1, max_length=300)
     scheduled_at: datetime | None = None
     duration_minutes: int | None = Field(default=None, ge=15, le=600)
+    origin: WorkshopOrigin = "new"
+    # Capped: beyond a handful, "builds on" stops meaning anything and the
+    # research prompt stops fitting.
+    source_workshop_ids: list[uuid.UUID] = Field(default_factory=list, max_length=8)
+
+    @model_validator(mode="after")
+    def _origin_matches_sources(self) -> "WorkshopCreate":
+        if self.origin == "connected" and not self.source_workshop_ids:
+            raise ValueError("a connected workshop must name at least one source workshop")
+        if self.origin == "new" and self.source_workshop_ids:
+            raise ValueError("a new workshop cannot have source workshops")
+        # Dedupe while preserving the order they were chosen in.
+        self.source_workshop_ids = list(dict.fromkeys(self.source_workshop_ids))
+        return self
 
 
 class WorkshopOut(ORMModel):
@@ -53,6 +70,8 @@ class WorkshopOut(ORMModel):
     scheduled_at: datetime | None
     duration_minutes: int | None
     access_expires_at: datetime | None
+    origin: str
+    source_workshop_ids: list[uuid.UUID] = Field(default_factory=list)
     created_at: datetime
 
 

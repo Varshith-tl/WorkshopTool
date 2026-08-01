@@ -23,6 +23,13 @@ from app.models import Membership, User, Workspace
 @pytest.fixture(name="engine")
 def engine_fixture():  # type: ignore[no-untyped-def]
     url = os.environ.get("TEST_DATABASE_URL")
+    # This fixture drops every table on teardown. Pointing it at the development
+    # database destroys your data silently, which is exactly what happened once.
+    if url and url == os.environ.get("DATABASE_URL"):
+        raise RuntimeError(
+            "TEST_DATABASE_URL must not equal DATABASE_URL — the suite drops all "
+            "tables. Use the workshop_test database printed by scripts/local_postgres.py."
+        )
     if url:
         engine = create_engine(url)
     else:

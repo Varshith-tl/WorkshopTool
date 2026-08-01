@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
+import { AddWorkshop } from "@/components/AddWorkshop";
 import { ApiError, api, type Workshop, type Workspace } from "@/lib/api";
 import {
   AccentRule,
@@ -18,9 +19,7 @@ export default function WorkspacePage({ params }: { params: Promise<{ workspaceI
   const { workspaceId } = use(params);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [workshops, setWorkshops] = useState<Workshop[] | null>(null);
-  const [title, setTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     api.get<Workspace>(`/api/v1/workspaces/${workspaceId}`).then(setWorkspace).catch(() => {});
@@ -32,24 +31,6 @@ export default function WorkspacePage({ params }: { params: Promise<{ workspaceI
         setWorkshops([]);
       });
   }, [workspaceId]);
-
-  async function createWorkshop(event: React.FormEvent) {
-    event.preventDefault();
-    if (!title.trim()) return;
-    setSaving(true);
-    setError(null);
-    try {
-      const created = await api.post<Workshop>(`/api/v1/workspaces/${workspaceId}/workshops`, {
-        title: title.trim(),
-      });
-      setWorkshops((current) => [created, ...(current ?? [])]);
-      setTitle("");
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Could not create the workshop.");
-    } finally {
-      setSaving(false);
-    }
-  }
 
   return (
     <main>
@@ -79,21 +60,12 @@ export default function WorkspacePage({ params }: { params: Promise<{ workspaceI
       </section>
 
       <section className="shell pb-[var(--spacing-section-sm)]">
-        <form onSubmit={createWorkshop} className="max-w-xl border-t border-paper-line pt-10">
-          <Field label="New workshop" hint="You can rename it later.">
-            <input
-              className={inputStyles}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Enterprise AI Discovery — October"
-              aria-label="Workshop title"
-            />
-          </Field>
-          <Button type="submit" className="mt-8" disabled={saving || !title.trim()}>
-            {saving ? "Creating…" : "Create workshop →"}
-          </Button>
-          {error ? <ErrorNote>{error}</ErrorNote> : null}
-        </form>
+        <AddWorkshop
+          workspaceId={workspaceId}
+          existing={workshops ?? []}
+          onCreated={(created) => setWorkshops((current) => [created, ...(current ?? [])])}
+        />
+        {error ? <ErrorNote>{error}</ErrorNote> : null}
       </section>
 
       <section className="shell pb-[var(--spacing-section)]">
@@ -114,6 +86,11 @@ export default function WorkspacePage({ params }: { params: Promise<{ workspaceI
                 >
                   <span className="display-3 text-text-hi-light">{workshop.title}</span>
                   <span className="flex items-center gap-6">
+                    {workshop.origin === "connected" ? (
+                      <span className="meta uppercase text-text-mute-light">
+                        builds on {workshop.source_workshop_ids.length}
+                      </span>
+                    ) : null}
                     <StatusPill status={workshop.status} />
                     <span className="meta uppercase tracking-[0.18em] text-text-mute-light">
                       {workshop.join_code}

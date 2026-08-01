@@ -8,7 +8,14 @@ from sqlalchemy import select
 
 from app.auth import CurrentUser, SessionDep, WorkspaceDep
 from app.envelope import NotFound, ValidationFailed, ok
-from app.models import Membership, PainPoint, Workshop, WorkshopVersion, Workspace
+from app.models import (
+    Membership,
+    PainPoint,
+    Workshop,
+    WorkshopSource,
+    WorkshopVersion,
+    Workspace,
+)
 from app.schemas import (
     PainPointOut,
     VersionCreate,
@@ -82,21 +89,55 @@ def list_workshops(workspace: WorkspaceDep, session: SessionDep):  # type: ignor
         .where(Workshop.workspace_id == workspace.id)
         .order_by(Workshop.created_at.desc())
     ).all()
-    return ok([WorkshopOut.model_validate(w) for w in workshops])
+    return ok([_workshop_out(session, w) for w in workshops])
+
+
+def _source_ids(session: SessionDep, workshop_id: uuid.UUID) -> list[uuid.UUID]:
+    return list(
+        session.scalars(
+            select(WorkshopSource.source_workshop_id)
+            .where(WorkshopSource.workshop_id == workshop_id)
+            .order_by(WorkshopSource.created_at)
+        ).all()
+    )
+
+
+def _workshop_out(session: SessionDep, workshop: Workshop) -> WorkshopOut:
+    payload = WorkshopOut.model_validate(workshop)
+    payload.source_workshop_ids = _source_ids(session, workshop.id)
+    return payload
 
 
 @router.post("/workspaces/{workspace_id}/workshops", status_code=201)
 def create_workshop(body: WorkshopCreate, workspace: WorkspaceDep, session: SessionDep):  # type: ignore[no-untyped-def]
+    # Resolve every source inside this workspace BEFORE creating anything. A
+    # source in another workspace 404s rather than 403s — existence is tenant
+    # information, and this is the join where isolation would leak.
+    sources: list[Workshop] = []
+    for source_id in body.source_workshop_ids:
+        sources.append(_resolve_workshop(session, workspace, source_id))
+
     workshop = Workshop(
         workspace_id=workspace.id,
         title=body.title,
         scheduled_at=body.scheduled_at,
         duration_minutes=body.duration_minutes,
+        origin=body.origin,
         join_code=_new_join_code(session),
     )
     session.add(workshop)
+    session.flush()
+
+    for source in sources:
+        session.add(
+            WorkshopSource(
+                workspace_id=workspace.id,
+                workshop_id=workshop.id,
+                source_workshop_id=source.id,
+            )
+        )
     session.commit()
-    return ok(WorkshopOut.model_validate(workshop), status_code=201)
+    return ok(_workshop_out(session, workshop), status_code=201)
 
 
 def _resolve_workshop(
@@ -115,7 +156,7 @@ def _resolve_workshop(
 
 @router.get("/workspaces/{workspace_id}/workshops/{workshop_id}")
 def get_workshop(workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep):  # type: ignore[no-untyped-def]
-    return ok(WorkshopOut.model_validate(_resolve_workshop(session, workspace, workshop_id)))
+    return ok(_workshop_out(session, _resolve_workshop(session, workspace, workshop_id)))
 
 
 @router.post("/workspaces/{workspace_id}/workshops/{workshop_id}/live")
@@ -123,7 +164,7 @@ def take_live(workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionD
     workshop = _resolve_workshop(session, workspace, workshop_id)
     workshop.status = "live"
     session.commit()
-    return ok(WorkshopOut.model_validate(workshop))
+    return ok(_workshop_out(session, workshop))
 
 
 @router.get("/workspaces/{workspace_id}/workshops/{workshop_id}/pain-points")

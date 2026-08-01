@@ -81,6 +81,8 @@ class Workshop(Base):
     title: Mapped[str] = mapped_column(String(300))
     join_code: Mapped[str] = mapped_column(String(6), unique=True, index=True)
     status: Mapped[str] = mapped_column(String(32), default="draft")  # draft | live | closed
+    # new = starts from nothing; connected = builds on earlier workshops.
+    origin: Mapped[str] = mapped_column(String(16), default="new")
     scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     duration_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     access_expires_at: Mapped[datetime | None] = mapped_column(
@@ -405,6 +407,10 @@ class ResearchRun(Base):
     workspace_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("workspaces.id", ondelete="CASCADE"), index=True
     )
+    # Null means a workspace-level baseline that predates workshop-scoped research.
+    workshop_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("workshops.id", ondelete="CASCADE"), nullable=True, index=True
+    )
     status: Mapped[str] = mapped_column(String(16), default="succeeded")
     inputs: Mapped[dict] = mapped_column(JSON, default=dict)
     output: Mapped[dict] = mapped_column(JSON, default=dict)
@@ -434,3 +440,27 @@ class ResearchField(Base):
     source: Mapped[str] = mapped_column(String(8), default="ai")  # ai | human
     edited_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class WorkshopSource(Base):
+    """Which earlier workshops a connected workshop builds on.
+
+    Both sides carry workspace_id so the tenancy guard covers the join itself,
+    not just the endpoints. Sources are same-workspace today; the column is here
+    so a cross-workspace variant would not need a migration.
+    """
+
+    __tablename__ = "workshop_sources"
+    __table_args__ = (UniqueConstraint("workshop_id", "source_workshop_id"),)
+
+    id: Mapped[uuid.UUID] = _pk()
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), index=True
+    )
+    workshop_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workshops.id", ondelete="CASCADE"), index=True
+    )
+    source_workshop_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workshops.id", ondelete="CASCADE"), index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

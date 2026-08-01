@@ -80,6 +80,8 @@ export type Workshop = {
   title: string;
   join_code: string;
   status: "draft" | "live" | "closed";
+  origin: "new" | "connected";
+  source_workshop_ids: string[];
   scheduled_at: string | null;
   duration_minutes: number | null;
   created_at: string;
