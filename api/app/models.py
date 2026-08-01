@@ -464,3 +464,33 @@ class WorkshopSource(Base):
         ForeignKey("workshops.id", ondelete="CASCADE"), index=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class EditTurn(Base):
+    """One turn of the chat edit loop: an instruction and the version it produced.
+
+    The transcript is the history of how a workshop got its shape, and pairs with
+    immutable versions — every turn is a rollback point.
+    """
+
+    __tablename__ = "edit_turns"
+
+    id: Mapped[uuid.UUID] = _pk()
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), index=True
+    )
+    workshop_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workshops.id", ondelete="CASCADE"), index=True
+    )
+    version_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workshop_versions.id", ondelete="CASCADE"), index=True
+    )
+    resulting_version_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("workshop_versions.id", ondelete="SET NULL"), nullable=True
+    )
+    job_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("jobs.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    instruction: Mapped[str] = mapped_column(Text)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -351,3 +351,38 @@ class ResearchFieldOut(ORMModel):
     value: str
     source: str
     edited_at: datetime | None
+
+
+# --- editing and jobs -------------------------------------------------------
+
+
+class EditRequest(BaseModel):
+    version_id: uuid.UUID
+    instruction: str = Field(min_length=1, max_length=2000)
+
+    @field_validator("instruction")
+    @classmethod
+    def _not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("instruction cannot be blank")
+        return value.strip()
+
+
+class EditTurnOut(ORMModel):
+    id: uuid.UUID
+    version_id: uuid.UUID
+    resulting_version_id: uuid.UUID | None
+    job_id: uuid.UUID | None
+    instruction: str
+    created_at: datetime
+
+
+class JobOut(ORMModel):
+    id: uuid.UUID
+    kind: str
+    status: str
+    attempts: int
+    result: dict | None
+    error: str | None
+    created_at: datetime
+    finished_at: datetime | None

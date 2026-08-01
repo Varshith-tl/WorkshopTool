@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.db import Base, get_session
+from app.jobs import InlineSessionDispatcher, set_dispatcher
 from app.main import create_app
 from app.models import Membership, User, Workspace
 
@@ -59,8 +60,12 @@ def client_fixture(session: Session) -> Iterator[TestClient]:
         yield session
 
     app.dependency_overrides[get_session] = override_get_session
+    # Jobs must run against the test's session: the default dispatcher opens its
+    # own, which for an in-memory SQLite engine would be an empty database.
+    set_dispatcher(InlineSessionDispatcher(session))
     with TestClient(app, base_url="https://testserver") as client:
         yield client
+    set_dispatcher(None)
     app.dependency_overrides.clear()
 
 

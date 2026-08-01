@@ -12,6 +12,7 @@
 import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
 import { DocumentFrame, type HostMessage } from "@/components/DocumentFrame";
+import { EditChat } from "@/components/EditChat";
 import {
   Button,
   ErrorNote,
@@ -213,6 +214,17 @@ export default function EditModePage({
 
         {/* ---- versions + contributions ---- */}
         <aside className="space-y-12">
+          <div className="h-[420px]">
+            <EditChat
+              base={base}
+              versionId={selectedId}
+              onNewVersion={(id) => {
+                setSelectedId(id);
+                void refresh();
+              }}
+            />
+          </div>
+
           <section>
             <Kicker>Versions</Kicker>
             <p className="meta mt-4 text-text-mute-dark">

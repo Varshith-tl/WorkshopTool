@@ -273,3 +273,23 @@ export function pollEvents(
     stopped = true;
   };
 }
+
+// --- editing and jobs -------------------------------------------------------
+
+export type EditTurn = {
+  id: string;
+  version_id: string;
+  resulting_version_id: string | null;
+  job_id: string | null;
+  instruction: string;
+  created_at: string;
+};
+
+export type Job = {
+  id: string;
+  kind: string;
+  status: "queued" | "running" | "succeeded" | "failed";
+  attempts: number;
+  result: Record<string, unknown> | null;
+  error: string | null;
+};

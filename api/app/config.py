@@ -30,6 +30,15 @@ class Settings(BaseSettings):
     # Browser origins allowed to call the API with credentials. Comma-separated.
     cors_origins: str = "http://localhost:3000"
 
+    # Shared secret the worker endpoint requires. Cloud Tasks sends it as a
+    # header. In production this should become OIDC, but a secret keeps the
+    # endpoint closed today rather than one day.
+    worker_secret: str = "dev-only-worker-secret"
+
+    # Set both to dispatch through Cloud Tasks instead of running jobs inline.
+    cloud_tasks_queue: str = ""
+    worker_url: str = ""
+
     # Dev-only header auth. Google SSO replaces this; see Technical PRD §4.1.
     allow_dev_header_auth: bool = True
 

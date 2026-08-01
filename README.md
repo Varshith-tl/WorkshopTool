@@ -55,14 +55,16 @@ Stop it with `--stop`. Production is Cloud SQL; this is for development and CI.
 ## Checks
 
 ```bash
-uv run --directory api pytest        # 86 tests on SQLite
+uv run --directory api pytest        # 111 tests on SQLite
 uv run --directory api ruff check .
+npm --prefix web test                # 41 frontend tests
 npm --prefix web run typecheck
 npm --prefix web run build
 
-# The full 89, including LISTEN/NOTIFY, need a real Postgres:
+# The full 114, including LISTEN/NOTIFY, need a real Postgres.
+# Use the SEPARATE test database — the suite drops every table.
 cd api && uv run python scripts/local_postgres.py
-TEST_DATABASE_URL='<the URL it prints>' uv run pytest
+TEST_DATABASE_URL='<the workshop_test URL it prints>' uv run pytest
 ```
 
 The three `test_postgres_notify.py` tests **skip** without `TEST_DATABASE_URL`. They
@@ -75,7 +77,12 @@ being built separately and plug into `api/app/agents/base.py` — the `AgentRunn
 protocol. `StubAgentRunner` returns correctly-shaped fixtures so the product is
 buildable and demoable without them.
 
+The job pipeline that runs them is built: `enqueue` writes a row, a dispatcher hands it
+to the worker, the client polls. `InlineDispatcher` runs jobs in-process for development;
+`CloudTasksDispatcher` pushes to the worker endpoint in production. Replacing
+`StubAgentRunner` is the only change an agent needs.
+
 Also not yet built: the Google SSO exchange (a dev header stands in; invitations and
 memberships are done), the SSE endpoint itself (the cursor feed and both bus
 implementations exist and clients poll it), the separate `content` host for serving
-generated documents, and the clustering / economics / proposal agents.
+generated documents, and PDF export.
