@@ -159,6 +159,7 @@ export default function WorkshopPage({
               workshop={workshop}
               busy={busy}
               act={act}
+              onWorkshopChange={setWorkshop}
             />
           ) : null}
           {error ? <ErrorNote>{error}</ErrorNote> : null}

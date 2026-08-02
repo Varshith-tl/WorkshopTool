@@ -149,6 +149,31 @@ A validation failure retries the agent **twice**, feeding the specific failure b
 | Participant | Join code + name + work email → signed `__Host-` cookie | Exactly one workshop |
 | Service (`worker`) | Workload identity | Acts within an explicit `workspace_id` from the job payload |
 
+### Admission
+
+Whether an attendee can get in is one derived answer, computed server-side from three
+stored facts and never recomputed on the client:
+
+```
+open = status == "live" AND (
+         admission == "open"                                  # organizer forced it open
+    OR ( admission == "closed"    -> never )                   # organizer forced it shut
+    OR ( admission == "scheduled" -> no slot set, or now within the slot )
+  )
+```
+
+`scheduled_at + duration_minutes` gives the window; there is no stored end column, because a
+second stored field is a second thing to keep in step with the first.
+
+The override wins over the schedule in both directions. A session that runs long should not
+lock the room, and a workshop launched by mistake should shut immediately rather than at the
+end of a window someone typed in a week ago. An override has no expiry — it holds until
+someone changes it, because an override that silently lapses is worse than one that does not.
+
+The gate is enforced in `get_current_participant`, so it applies to **every** participant
+request, not only `POST /join`. A cookie issued while the room was open stops working the
+moment it closes; otherwise "disable" would only mean "no new arrivals".
+
 Participants do not create accounts and do not set passwords. The cookie is long-lived and bounded by `workshops.access_expires_at`, which implements the business PRD's post-session continued-access window (PRD §7.4).
 
 Participant email is **self-asserted and not verified**. It is used for re-identification across devices and for attributing contributions by department — not as a security boundary. This is stated explicitly so no future feature treats it as verified.
@@ -198,7 +223,7 @@ Research output is **editable**. The business workflow is "AI *and consultant* p
 
 | Table | Purpose |
 |---|---|
-| `workshops` | `title`, `join_code`, `status`, `scheduled_at`, `duration_minutes`, `access_expires_at` |
+| `workshops` | `title`, `join_code`, `status`, `scheduled_at`, `duration_minutes`, `admission`, `access_expires_at` |
 | `workshop_versions` | **Immutable.** `ordinal`, `kind` (`primary` \| `executive`), `html_gcs_uri`, `enabled_at`, `created_by`, `source_job_id` |
 | `edit_turns` | `version_id`, `prompt`, `resulting_version_id`, `created_by` |
 

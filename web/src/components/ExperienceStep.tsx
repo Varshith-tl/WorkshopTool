@@ -17,6 +17,12 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
+import {
+  AdmissionState,
+  AdmissionSwitch,
+  ScheduleForm,
+  formatWindow,
+} from "@/components/Admission";
 import { DocumentFrame } from "@/components/DocumentFrame";
 import { EditChat } from "@/components/EditChat";
 import { Button, ErrorNote, cx } from "@/components/ui";
@@ -34,17 +40,20 @@ export function ExperienceStep({
   workshop,
   busy,
   act,
+  onWorkshopChange,
 }: {
   base: string;
   setup: Setup;
   workshop: Workshop;
   busy: boolean;
   act: (fn: () => Promise<unknown>) => Promise<void>;
+  onWorkshopChange: (updated: Workshop) => void;
 }) {
   const [versions, setVersions] = useState<WorkshopVersion[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [contentUrl, setContentUrl] = useState<string | null>(null);
   const [versionsOpen, setVersionsOpen] = useState(false);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -167,6 +176,35 @@ export function ExperienceStep({
           </span>
         )}
       </div>
+
+      {/* Launching publishes it; admission decides when the door is actually
+          open. They are separate because a workshop is usually built days
+          before anyone is meant to walk in. */}
+      {live ? (
+        <div className="mt-6 flex flex-wrap items-center gap-6 border-b border-line pb-6">
+          <AdmissionSwitch workshop={workshop} onChange={onWorkshopChange} />
+          <AdmissionState workshop={workshop} />
+          <span className="meta uppercase text-text-mute">{formatWindow(workshop)}</span>
+          <button
+            onClick={() => setScheduleOpen((v) => !v)}
+            className="meta uppercase text-text-lo hover:text-signal"
+          >
+            {scheduleOpen ? "Done" : workshop.scheduled_at ? "Change time →" : "Set a time →"}
+          </button>
+        </div>
+      ) : null}
+
+      {live && scheduleOpen ? (
+        <div className="mt-6 border border-line bg-surface-2 p-6">
+          <ScheduleForm
+            workshop={workshop}
+            onChange={(updated) => {
+              onWorkshopChange(updated);
+              setScheduleOpen(false);
+            }}
+          />
+        </div>
+      ) : null}
 
       {error ? <ErrorNote>{error}</ErrorNote> : null}
 

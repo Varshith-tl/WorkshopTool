@@ -2,18 +2,10 @@
 
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
+import { AdmissionState, AdmissionSwitch, formatWindow } from "@/components/Admission";
 import { AddWorkshop } from "@/components/AddWorkshop";
 import { ApiError, api, type Workshop, type Workspace } from "@/lib/api";
-import {
-  AccentRule,
-  Button,
-  EmptyState,
-  ErrorNote,
-  Field,
-  Kicker,
-  StatusPill,
-  inputStyles,
-} from "@/components/ui";
+import { AccentRule, EmptyState, ErrorNote, Kicker, StatusPill } from "@/components/ui";
 
 export default function WorkspacePage({ params }: { params: Promise<{ workspaceId: string }> }) {
   const { workspaceId } = use(params);
@@ -79,12 +71,16 @@ export default function WorkspacePage({ params }: { params: Promise<{ workspaceI
         ) : (
           <ul className="border-t border-line">
             {workshops.map((workshop) => (
-              <li key={workshop.id} className="wipe border-b border-line">
-                <Link
-                  href={`/w/${workspaceId}/workshops/${workshop.id}`}
-                  className="flex flex-wrap items-baseline justify-between gap-4 py-7 pl-6 transition-colors hover:bg-surface-2"
-                >
-                  <span className="display-3 text-text-hi">{workshop.title}</span>
+              // The controls cannot live inside the link — a button nested in
+              // an anchor is invalid, and clicking Disable would navigate.
+              <li key={workshop.id} className="wipe border-b border-line py-7 pl-6">
+                <div className="flex flex-wrap items-baseline justify-between gap-4">
+                  <Link
+                    href={`/w/${workspaceId}/workshops/${workshop.id}`}
+                    className="display-3 text-text-hi transition-colors hover:text-signal-ink"
+                  >
+                    {workshop.title}
+                  </Link>
                   <span className="flex items-center gap-6">
                     {workshop.origin === "connected" ? (
                       <span className="meta uppercase text-text-mute">
@@ -96,7 +92,23 @@ export default function WorkspacePage({ params }: { params: Promise<{ workspaceI
                       {workshop.join_code}
                     </span>
                   </span>
-                </Link>
+                </div>
+
+                <div className="mt-5 flex flex-wrap items-center gap-6">
+                  <AdmissionSwitch
+                    workshop={workshop}
+                    onChange={(updated) =>
+                      setWorkshops(
+                        (current) =>
+                          current?.map((w) => (w.id === updated.id ? updated : w)) ?? null,
+                      )
+                    }
+                  />
+                  <AdmissionState workshop={workshop} />
+                  <span className="meta uppercase text-text-mute">
+                    {formatWindow(workshop)}
+                  </span>
+                </div>
               </li>
             ))}
           </ul>

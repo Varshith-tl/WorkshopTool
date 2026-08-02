@@ -23,8 +23,8 @@ def join(body: JoinRequest, response: Response, session: SessionDep):  # type: i
     )
     if workshop is None:
         raise NotFound("No workshop with that code")
-    if workshop.status != "live":
-        raise Conflict("workshop_not_live", "This workshop has not started yet")
+    if not workshop.is_open_to_attendees():
+        raise Conflict("workshop_not_open", "This workshop is not open right now")
 
     email = body.email.lower()
     participant = session.scalar(

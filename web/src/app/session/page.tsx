@@ -28,7 +28,7 @@ import {
   type Participant,
 } from "@/lib/api";
 
-type Stage = "gate" | "workshop";
+type Stage = "gate" | "workshop" | "closed";
 
 export default function SessionPage() {
   const [stage, setStage] = useState<Stage>("gate");
@@ -62,11 +62,16 @@ export default function SessionPage() {
         setHasNext(d.has_next);
         if (ordinal === null) setOrdinal(d.ordinal);
       } catch (e) {
-        if (!stopped && e instanceof ApiError) {
-          setDocumentError(
-            e.status === 404 ? "The facilitator has not published anything yet." : e.message,
-          );
+        if (stopped || !(e instanceof ApiError)) return;
+        // The organizer disabled it, or the scheduled time ran out. That is a
+        // normal ending, not an error to leave the room staring at.
+        if (e.code === "workshop_not_open") {
+          setStage("closed");
+          return;
         }
+        setDocumentError(
+          e.status === 404 ? "The facilitator has not published anything yet." : e.message,
+        );
       }
     }
     void load();
@@ -103,6 +108,22 @@ export default function SessionPage() {
     },
     [onSubmitted],
   );
+
+  if (stage === "closed") {
+    return (
+      <main className="min-h-dvh bg-surface text-text-lo">
+        <div className="shell flex min-h-dvh max-w-[560px] flex-col justify-center py-[78px]">
+          <p className="kicker text-text-mute">This session</p>
+          <h1 className="display-1 mt-6 text-text-hi">The workshop is closed.</h1>
+          <AccentRule className="mt-8" />
+          <p className="measure-lede mt-8">
+            Everything you contributed has been saved and goes into the opportunity backlog.
+            If this is a mistake, ask the facilitator to open it again.
+          </p>
+        </div>
+      </main>
+    );
+  }
 
   if (stage === "gate") {
     return (

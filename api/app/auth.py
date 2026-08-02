@@ -18,8 +18,8 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import get_session
-from app.envelope import NotFound, Unauthenticated
-from app.models import Membership, Participant, User, Workspace
+from app.envelope import Conflict, NotFound, Unauthenticated
+from app.models import Membership, Participant, User, Workshop, Workspace
 
 PARTICIPANT_COOKIE = "__Host-participant"
 
@@ -106,6 +106,14 @@ def get_current_participant(request: Request, session: SessionDep) -> Participan
     participant = session.get(Participant, participant_id)
     if participant is None:
         raise Unauthenticated("Join the workshop to continue")
+
+    # Admission is checked on every request, not only at join. A cookie issued
+    # while the room was open must stop working the moment it closes —
+    # otherwise "disable" only means "no new arrivals", and the session that
+    # was supposed to end keeps running for everyone already inside.
+    workshop = session.get(Workshop, participant.workshop_id)
+    if workshop is None or not workshop.is_open_to_attendees():
+        raise Conflict("workshop_not_open", "This workshop is not open right now")
     return participant
 
 

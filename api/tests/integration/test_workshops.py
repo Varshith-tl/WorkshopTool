@@ -52,7 +52,9 @@ def test_workshop_must_be_live_before_participants_can_join(
     )
 
     assert response.status_code == 409
-    assert response.json()["error"]["code"] == "workshop_not_live"
+    # "not open" rather than "not live": a launched workshop outside its
+    # scheduled slot is refused too. See tests/integration/test_admission.py.
+    assert response.json()["error"]["code"] == "workshop_not_open"
 
 
 def test_facilitator_can_take_a_workshop_live(client: TestClient, make_workspace) -> None:

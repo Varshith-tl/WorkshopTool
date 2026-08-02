@@ -39,6 +39,8 @@ class WorkspaceOut(ORMModel):
 
 
 WorkshopOrigin = Literal["new", "connected"]
+# Who decides whether attendees get in — the schedule, or the organizer.
+Admission = Literal["scheduled", "open", "closed"]
 
 
 class WorkshopCreate(BaseModel):
@@ -61,6 +63,25 @@ class WorkshopCreate(BaseModel):
         return self
 
 
+class WorkshopSchedule(BaseModel):
+    """Set, change or clear the slot. Both fields move together."""
+
+    scheduled_at: datetime | None = None
+    duration_minutes: int | None = Field(default=None, ge=15, le=600)
+
+    @model_validator(mode="after")
+    def _a_start_needs_a_length(self) -> "WorkshopSchedule":
+        # A start with no duration has no end, so the window could never close
+        # and "only during the slot" would quietly mean "forever after it".
+        if (self.scheduled_at is None) != (self.duration_minutes is None):
+            raise ValueError("give both a start time and a duration, or neither")
+        return self
+
+
+class AdmissionUpdate(BaseModel):
+    admission: Admission
+
+
 class WorkshopOut(ORMModel):
     id: uuid.UUID
     workspace_id: uuid.UUID
@@ -69,6 +90,11 @@ class WorkshopOut(ORMModel):
     status: str
     scheduled_at: datetime | None
     duration_minutes: int | None
+    # Derived, not stored — a second stored field would be a second thing to
+    # keep in step with the first.
+    scheduled_ends_at: datetime | None = None
+    admission: str
+    open_to_attendees: bool = False
     access_expires_at: datetime | None
     origin: str
     source_workshop_ids: list[uuid.UUID] = Field(default_factory=list)

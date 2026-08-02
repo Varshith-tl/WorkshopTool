@@ -17,11 +17,13 @@ from app.models import (
     Workspace,
 )
 from app.schemas import (
+    AdmissionUpdate,
     PainPointOut,
     VersionCreate,
     VersionOut,
     WorkshopCreate,
     WorkshopOut,
+    WorkshopSchedule,
     WorkspaceCreate,
     WorkspaceOut,
 )
@@ -105,6 +107,10 @@ def _source_ids(session: SessionDep, workshop_id: uuid.UUID) -> list[uuid.UUID]:
 def _workshop_out(session: SessionDep, workshop: Workshop) -> WorkshopOut:
     payload = WorkshopOut.model_validate(workshop)
     payload.source_workshop_ids = _source_ids(session, workshop.id)
+    # Derived on the way out, so the organizer never has to work out from a
+    # status, a schedule and an override whether the room is actually open.
+    payload.scheduled_ends_at = workshop.scheduled_ends_at
+    payload.open_to_attendees = workshop.is_open_to_attendees()
     return payload
 
 
@@ -163,6 +169,28 @@ def get_workshop(workshop_id: uuid.UUID, workspace: WorkspaceDep, session: Sessi
 def take_live(workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep):  # type: ignore[no-untyped-def]
     workshop = _resolve_workshop(session, workspace, workshop_id)
     workshop.status = "live"
+    session.commit()
+    return ok(_workshop_out(session, workshop))
+
+
+@router.put("/workspaces/{workspace_id}/workshops/{workshop_id}/admission")
+def set_admission(  # type: ignore[no-untyped-def]
+    body: AdmissionUpdate, workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep
+):
+    """Enable, disable, or hand control back to the schedule."""
+    workshop = _resolve_workshop(session, workspace, workshop_id)
+    workshop.admission = body.admission
+    session.commit()
+    return ok(_workshop_out(session, workshop))
+
+
+@router.put("/workspaces/{workspace_id}/workshops/{workshop_id}/schedule")
+def set_schedule(  # type: ignore[no-untyped-def]
+    body: WorkshopSchedule, workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep
+):
+    workshop = _resolve_workshop(session, workspace, workshop_id)
+    workshop.scheduled_at = body.scheduled_at
+    workshop.duration_minutes = body.duration_minutes
     session.commit()
     return ok(_workshop_out(session, workshop))
 

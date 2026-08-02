@@ -6,7 +6,7 @@ is what enforces it at the API boundary.
 """
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import (
     JSON,
@@ -87,10 +87,52 @@ class Workshop(Base):
     research_focus: Mapped[str | None] = mapped_column(Text, nullable=True)
     scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     duration_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Who decides whether attendees get in: the schedule, or the organizer.
+    #   scheduled — open during the slot, shut outside it (the default)
+    #   open      — the organizer forced it open, clock ignored
+    #   closed    — the organizer forced it shut, clock ignored
+    # No end date on an override. It stays until someone changes it, because
+    # an override that silently expires is worse than one that does not.
+    admission: Mapped[str] = mapped_column(
+        String(16), default="scheduled", server_default="scheduled"
+    )
     access_expires_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    @property
+    def scheduled_ends_at(self) -> datetime | None:
+        """The organizer gives a start and a length; the end is arithmetic."""
+        if self.scheduled_at is None or self.duration_minutes is None:
+            return None
+        return _utc(self.scheduled_at) + timedelta(minutes=self.duration_minutes)
+
+    def is_open_to_attendees(self, now: datetime | None = None) -> bool:
+        """Can an attendee get in right now?
+
+        Launching is the precondition — an unlaunched workshop is shut whatever
+        the clock says. After that the organizer's override wins over the
+        schedule in both directions, and a workshop with no schedule is open,
+        because "nobody set a window" is not the same as "the window is empty".
+        """
+        if self.status != "live":
+            return False
+        if self.admission == "open":
+            return True
+        if self.admission == "closed":
+            return False
+
+        starts, ends = self.scheduled_at, self.scheduled_ends_at
+        if starts is None or ends is None:
+            return True
+        moment = now or datetime.now(UTC)
+        return _utc(starts) <= moment <= ends
+
+
+def _utc(value: datetime) -> datetime:
+    """SQLite hands back naive datetimes; Postgres does not. Treat naive as UTC."""
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
 
 
 class WorkshopVersion(Base):

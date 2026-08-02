@@ -85,8 +85,16 @@ export type Workshop = {
   source_workshop_ids: string[];
   scheduled_at: string | null;
   duration_minutes: number | null;
+  /** Derived from scheduled_at + duration_minutes. Never sent by the client. */
+  scheduled_ends_at: string | null;
+  admission: Admission;
+  /** The server's answer, not ours to compute — status, slot and override in one. */
+  open_to_attendees: boolean;
   created_at: string;
 };
+
+/** Who decides whether attendees get in: the schedule, or the organizer. */
+export type Admission = "scheduled" | "open" | "closed";
 
 export type WorkshopVersion = {
   id: string;
