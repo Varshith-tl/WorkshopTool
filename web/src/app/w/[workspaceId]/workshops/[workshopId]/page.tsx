@@ -519,7 +519,7 @@ function Summary({
           {workshop.status === "live" ? (
             <div className="mt-6 border-t border-line pt-6">
               <p className="kicker mb-3 text-text-mute">Attendee access</p>
-              <AdmissionSwitch workshop={workshop} onChange={onWorkshopChange} />
+              <AdmissionSwitch layout="full" workshop={workshop} onChange={onWorkshopChange} />
             </div>
           ) : null}
         </section>

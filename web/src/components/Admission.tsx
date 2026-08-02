@@ -63,10 +63,15 @@ export function AdmissionSwitch({
   workshop,
   onChange,
   className,
+  // Three segments at the default padding and tracking measure ~300px, which
+  // is wider than the 320px summary card's content box. "full" shares the
+  // available width between them instead of overflowing it.
+  layout = "inline",
 }: {
   workshop: Workshop;
   onChange: (updated: Workshop) => void;
   className?: string;
+  layout?: "inline" | "full";
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -90,9 +95,15 @@ export function AdmissionSwitch({
     { value: "closed", label: "Disabled" },
   ];
 
+  const full = layout === "full";
+
   return (
     <div className={className}>
-      <div role="radiogroup" aria-label="Attendee access" className="inline-flex border border-line">
+      <div
+        role="radiogroup"
+        aria-label="Attendee access"
+        className={cx("border border-line", full ? "flex w-full" : "inline-flex")}
+      >
         {options.map((option) => (
           <button
             key={option.value}
@@ -101,7 +112,8 @@ export function AdmissionSwitch({
             disabled={busy}
             onClick={() => set(option.value)}
             className={cx(
-              "meta px-4 py-2.5 uppercase tracking-[0.14em] transition-colors disabled:opacity-50",
+              "meta py-2.5 uppercase transition-colors disabled:opacity-50",
+              full ? "flex-1 px-2 tracking-[0.06em]" : "px-4 tracking-[0.14em]",
               workshop.admission === option.value
                 ? "bg-text-hi text-surface"
                 : "text-text-mute hover:text-text-hi",
