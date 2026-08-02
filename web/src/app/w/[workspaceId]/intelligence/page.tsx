@@ -66,11 +66,11 @@ export default function IntelligencePage({
       <section className="shell pt-[78px] md:pt-[116px]">
         <Link
           href={`/w/${workspaceId}`}
-          className="meta uppercase text-text-mute-light hover:text-signal"
+          className="meta uppercase text-text-mute hover:text-signal"
         >
           ← Workspace
         </Link>
-        <h1 className="display-1 mt-8 text-text-hi-light">Company intelligence</h1>
+        <h1 className="display-1 mt-8 text-text-hi">Company intelligence</h1>
         <AccentRule className="mt-8" />
         <p className="measure-lede mt-8">
           What we know about the customer, and where it came from. The research agent produces a
@@ -79,7 +79,7 @@ export default function IntelligencePage({
       </section>
 
       <section className="shell pt-[78px]">
-        <Kicker tone="light">Source documents</Kicker>
+        <Kicker>Source documents</Kicker>
         <p className="measure-lede mt-4">
           PDF, Word, Markdown or plain text. Text is extracted on upload — no AI involved.
         </p>
@@ -100,26 +100,26 @@ export default function IntelligencePage({
         </div>
         {error ? <ErrorNote>{error}</ErrorNote> : null}
 
-        <ul className="mt-10 border-t border-paper-line">
+        <ul className="mt-10 border-t border-line">
           {documents.length === 0 ? (
             <li className="py-10">
-              <p className="meta text-text-mute-light">
+              <p className="meta text-text-mute">
                 Nothing uploaded yet. Anything the customer sends over goes here.
               </p>
             </li>
           ) : (
             documents.map((document) => (
-              <li key={document.id} className="wipe border-b border-paper-line">
+              <li key={document.id} className="wipe border-b border-line">
                 <div className="py-6 pl-6">
                   <div className="flex flex-wrap items-baseline justify-between gap-4">
-                    <p className="display-3 text-text-hi-light">{document.filename}</p>
-                    <span className="meta uppercase text-text-mute-light">
+                    <p className="display-3 text-text-hi">{document.filename}</p>
+                    <span className="meta uppercase text-text-mute">
                       {Math.max(1, Math.round(document.size_bytes / 1024))} KB ·{" "}
                       {document.extraction_status}
                     </span>
                   </div>
                   {document.extracted_text ? (
-                    <p className="measure mt-3 text-[15px] text-text-lo-light">
+                    <p className="measure mt-3 text-[15px] text-text-lo">
                       {document.extracted_text.slice(0, 240)}
                       {document.extracted_text.length > 240 ? "…" : ""}
                     </p>
@@ -132,14 +132,14 @@ export default function IntelligencePage({
       </section>
 
       <section className="shell py-[116px]">
-        <Kicker tone="light">Research</Kicker>
+        <Kicker>Research</Kicker>
         {fields.length === 0 ? (
           <p className="measure-lede mt-6">
             No research yet. The research agent will populate this; every field it writes can then
             be corrected here, and reverted.
           </p>
         ) : (
-          <ul className="mt-8 border-t border-paper-line">
+          <ul className="mt-8 border-t border-line">
             {fields.map((field) => (
               <ResearchRow key={field.path} base={base} field={field} onChanged={refresh} />
             ))}
@@ -175,14 +175,14 @@ function ResearchRow({
   }
 
   return (
-    <li className="border-b border-paper-line py-6">
+    <li className="border-b border-line py-6">
       <div className="flex flex-wrap items-baseline justify-between gap-4">
-        <p className="meta uppercase text-text-mute-light">{field.path.replace(/_/g, " ")}</p>
+        <p className="meta uppercase text-text-mute">{field.path.replace(/_/g, " ")}</p>
         <div className="flex items-center gap-4">
           <span
             className={cx(
               "meta uppercase",
-              field.source === "human" ? "text-signal-deep" : "text-text-mute-light",
+              field.source === "human" ? "text-signal-ink" : "text-text-mute",
             )}
           >
             {field.source === "human" ? "edited" : "from AI"}
@@ -193,14 +193,14 @@ function ResearchRow({
                 await api.post(`${base}/research/${field.path}/revert`);
                 await onChanged();
               }}
-              className="meta uppercase text-text-mute-light hover:text-signal"
+              className="meta uppercase text-text-mute hover:text-signal"
             >
               Revert
             </button>
           ) : null}
           <button
             onClick={() => setEditing((e) => !e)}
-            className="meta uppercase text-text-mute-light hover:text-signal"
+            className="meta uppercase text-text-mute hover:text-signal"
           >
             {editing ? "Cancel" : "Edit"}
           </button>
@@ -210,7 +210,7 @@ function ResearchRow({
       {editing ? (
         <div className="mt-4">
           <textarea
-            className="w-full border-b border-paper-line bg-transparent py-3 text-[16px] text-text-hi-light outline-none focus:border-signal"
+            className="w-full border-b border-line bg-transparent py-3 text-[16px] text-text-hi outline-none focus:border-signal"
             rows={4}
             value={value}
             onChange={(e) => setValue(e.target.value)}
@@ -221,7 +221,7 @@ function ResearchRow({
           {error ? <ErrorNote>{error}</ErrorNote> : null}
         </div>
       ) : (
-        <p className="measure mt-3 text-[16px] text-text-hi-light">{field.value}</p>
+        <p className="measure mt-3 text-[16px] text-text-hi">{field.value}</p>
       )}
     </li>
   );

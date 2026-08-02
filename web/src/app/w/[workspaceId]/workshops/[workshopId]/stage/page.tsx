@@ -66,7 +66,7 @@ export default function StagePage({
   }, [sections]);
 
   return (
-    <main className="relative min-h-dvh bg-ink">
+    <main className="relative min-h-dvh bg-surface">
       {contentUrl ? (
         <DocumentFrame
           src={contentUrl}
@@ -78,8 +78,8 @@ export default function StagePage({
       ) : (
         <div className="flex min-h-dvh items-center justify-center px-7">
           <div className="max-w-lg">
-            <p className="kicker text-text-mute-dark">Stage</p>
-            <p className="display-2 mt-4 text-text-hi-dark">
+            <p className="kicker text-text-mute">Stage</p>
+            <p className="display-2 mt-4 text-text-hi">
               {error ?? "Loading the workshop…"}
             </p>
             <div className="mt-8 h-[3px] w-16 bg-signal" />
@@ -94,19 +94,19 @@ export default function StagePage({
           chromeVisible ? "opacity-100" : "opacity-0",
         )}
       >
-        <p className="meta uppercase text-text-mute-dark">
+        <p className="meta uppercase text-text-mute">
           {workshop?.title}
-          <span className="ml-4 text-text-lo-dark">
+          <span className="ml-4 text-text-lo">
             {String(index + 1).padStart(2, "0")} / {String(sections).padStart(2, "0")}
           </span>
         </p>
-        <p className="meta uppercase text-text-mute-dark">
+        <p className="meta uppercase text-text-mute">
           ← → move · F full screen · C hide
         </p>
       </div>
 
       {/* Section progress. The one red element on this view. */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 h-[2px] bg-white/10">
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 h-[2px] bg-line">
         <div
           className="h-full bg-signal transition-[width] duration-300"
           style={{ width: `${((index + 1) / sections) * 100}%` }}

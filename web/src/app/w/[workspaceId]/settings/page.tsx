@@ -51,11 +51,11 @@ export default function SettingsPage({ params }: { params: Promise<{ workspaceId
       <section className="shell pt-[78px] md:pt-[116px]">
         <Link
           href={`/w/${workspaceId}`}
-          className="meta uppercase text-text-mute-light hover:text-signal"
+          className="meta uppercase text-text-mute hover:text-signal"
         >
           ← Workspace
         </Link>
-        <h1 className="display-1 mt-8 text-text-hi-light">Team</h1>
+        <h1 className="display-1 mt-8 text-text-hi">Team</h1>
         <AccentRule className="mt-8" />
         <p className="measure-lede mt-8">
           Invite the people running this engagement. Facilitators run workshops; admins can also
@@ -65,7 +65,7 @@ export default function SettingsPage({ params }: { params: Promise<{ workspaceId
 
       <section className="shell pt-[78px]">
         <form onSubmit={invite} className="max-w-xl">
-          <Field label="Email address" tone="light">
+          <Field label="Email address">
             <input
               type="email"
               className={inputStyles}
@@ -75,7 +75,7 @@ export default function SettingsPage({ params }: { params: Promise<{ workspaceId
             />
           </Field>
           <fieldset className="mt-8">
-            <legend className="kicker mb-3 text-text-mute-light">Role</legend>
+            <legend className="kicker mb-3 text-text-mute">Role</legend>
             <div className="flex gap-2">
               {(["facilitator", "admin"] as const).map((option) => (
                 <button
@@ -86,8 +86,8 @@ export default function SettingsPage({ params }: { params: Promise<{ workspaceId
                   className={cx(
                     "meta border px-4 py-2.5 uppercase tracking-[0.1em] transition-colors",
                     role === option
-                      ? "border-text-hi-light text-text-hi-light"
-                      : "border-paper-line text-text-mute-light hover:border-text-mute-light",
+                      ? "border-text-hi text-text-hi"
+                      : "border-line text-text-mute hover:border-text-mute",
                   )}
                 >
                   {option}
@@ -102,10 +102,10 @@ export default function SettingsPage({ params }: { params: Promise<{ workspaceId
         </form>
 
         {link ? (
-          <div className="mt-10 max-w-xl border-l-2 border-signal bg-paper-2 p-6">
-            <p className="kicker text-text-mute-light">Send this link</p>
-            <p className="mt-3 break-all font-mono text-[13px] text-text-hi-light">{link}</p>
-            <p className="meta mt-4 text-text-mute-light">
+          <div className="mt-10 max-w-xl border-l-2 border-signal bg-surface-2 p-6">
+            <p className="kicker text-text-mute">Send this link</p>
+            <p className="mt-3 break-all font-mono text-[13px] text-text-hi">{link}</p>
+            <p className="meta mt-4 text-text-mute">
               Shown once. It is not recoverable — revoke and re-invite if it is lost.
             </p>
             <Button
@@ -120,11 +120,11 @@ export default function SettingsPage({ params }: { params: Promise<{ workspaceId
       </section>
 
       <section className="shell py-[116px]">
-        <Kicker tone="light">Invitations</Kicker>
-        <ul className="mt-8 border-t border-paper-line">
+        <Kicker>Invitations</Kicker>
+        <ul className="mt-8 border-t border-line">
           {invitations.length === 0 ? (
             <li className="py-10">
-              <p className="meta text-text-mute-light">No invitations yet.</p>
+              <p className="meta text-text-mute">No invitations yet.</p>
             </li>
           ) : (
             invitations.map((invitation) => {
@@ -134,11 +134,11 @@ export default function SettingsPage({ params }: { params: Promise<{ workspaceId
                   ? "accepted"
                   : "pending";
               return (
-                <li key={invitation.id} className="border-b border-paper-line py-6">
+                <li key={invitation.id} className="border-b border-line py-6">
                   <div className="flex flex-wrap items-baseline justify-between gap-4">
-                    <p className="display-3 text-text-hi-light">{invitation.email}</p>
+                    <p className="display-3 text-text-hi">{invitation.email}</p>
                     <div className="flex items-center gap-6">
-                      <span className="meta uppercase text-text-mute-light">
+                      <span className="meta uppercase text-text-mute">
                         {invitation.role} · {state}
                       </span>
                       {state === "pending" ? (
@@ -147,7 +147,7 @@ export default function SettingsPage({ params }: { params: Promise<{ workspaceId
                             await api.post(`${base}/invitations/${invitation.id}/revoke`);
                             await refresh();
                           }}
-                          className="meta uppercase text-text-mute-light hover:text-signal"
+                          className="meta uppercase text-text-mute hover:text-signal"
                         >
                           Revoke
                         </button>

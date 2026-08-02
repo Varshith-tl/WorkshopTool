@@ -64,6 +64,10 @@ HOST_SDK = """
   window.addEventListener("message", function (event) {
     var msg = event.data;
     if (!msg || msg.source !== "workshop-host") return;
+    // The host owns the theme; the document renders in whichever one it is told.
+    if (msg.type === "SET_THEME") {
+      document.documentElement.setAttribute("data-theme", msg.payload.theme);
+    }
     if (msg.type === "GOTO_SECTION") {
       var target = document.querySelectorAll("[data-section]")[msg.payload.index];
       if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });

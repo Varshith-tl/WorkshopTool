@@ -13,7 +13,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, ErrorNote, Kicker, cx, inputStylesDark } from "@/components/ui";
+import { Button, ErrorNote, Kicker, cx, inputStyles } from "@/components/ui";
 import { ApiError, type EditTurn, type Job, api } from "@/lib/api";
 
 export function EditChat({
@@ -77,13 +77,13 @@ export function EditChat({
   return (
     <section className="flex h-full flex-col">
       <Kicker>Edit by asking</Kicker>
-      <p className="meta mt-3 text-text-mute-dark">
+      <p className="meta mt-3 text-text-mute">
         Every instruction makes a new version. Nothing is overwritten, so you can always go back.
       </p>
 
-      <div className="mt-6 flex-1 space-y-5 overflow-y-auto border-t border-white/10 pt-6">
+      <div className="mt-6 flex-1 space-y-5 overflow-y-auto border-t border-line pt-6">
         {turns.length === 0 && !pending ? (
-          <p className="measure-lede text-text-mute-dark">
+          <p className="measure-lede text-text-mute">
             Try &ldquo;shorten the opening headline&rdquo; or &ldquo;add a section on their
             depot network&rdquo;.
           </p>
@@ -91,7 +91,7 @@ export function EditChat({
 
         {turns.map((turn) => (
           <div key={turn.id}>
-            <p className="text-[15px] text-text-hi-dark">{turn.instruction}</p>
+            <p className="text-[15px] text-text-hi">{turn.instruction}</p>
             <p
               className={cx(
                 "meta mt-1 uppercase",
@@ -105,20 +105,20 @@ export function EditChat({
 
         {pending ? (
           <div>
-            <p className="text-[15px] text-text-lo-dark">{pending}</p>
-            <p className="meta mt-1 uppercase text-text-mute-dark">Working…</p>
+            <p className="text-[15px] text-text-lo">{pending}</p>
+            <p className="meta mt-1 uppercase text-text-mute">Working…</p>
           </div>
         ) : null}
         <div ref={endRef} />
       </div>
 
-      <form onSubmit={send} className="mt-6 border-t border-white/10 pt-6">
+      <form onSubmit={send} className="mt-6 border-t border-line pt-6">
         <label className="sr-only" htmlFor="edit-instruction">
           What should change?
         </label>
         <textarea
           id="edit-instruction"
-          className={`${inputStylesDark} min-h-[80px] resize-none`}
+          className={`${inputStyles} min-h-[80px] resize-none`}
           value={instruction}
           onChange={(e) => setInstruction(e.target.value)}
           onKeyDown={(e) => {
@@ -135,7 +135,6 @@ export function EditChat({
         <Button
           type="submit"
           variant="ghost"
-          tone="dark"
           className="mt-4"
           disabled={!versionId || !instruction.trim() || pending !== null}
         >

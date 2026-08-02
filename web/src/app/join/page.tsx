@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { ApiError, api, type Participant } from "@/lib/api";
-import { AccentRule, Button, ErrorNote, Field, inputStylesDark } from "@/components/ui";
+import { AccentRule, Button, ErrorNote, Field, inputStyles } from "@/components/ui";
 
 function JoinForm() {
   const router = useRouter();
@@ -33,16 +33,16 @@ function JoinForm() {
   }
 
   return (
-    <main className="min-h-dvh bg-ink text-text-lo-dark">
+    <main className="min-h-dvh bg-surface text-text-lo">
       <div className="shell flex min-h-dvh max-w-[560px] flex-col justify-center py-[78px]">
-        <p className="kicker text-text-mute-dark">Enterprise AI Workshop</p>
-        <h1 className="display-1 mt-6 text-text-hi-dark">Join the room</h1>
+        <p className="kicker text-text-mute">Enterprise AI Workshop</p>
+        <h1 className="display-1 mt-6 text-text-hi">Join the room</h1>
         <AccentRule className="mt-8" />
 
         <form onSubmit={join} className="mt-14 space-y-10">
-          <Field label="Workshop code" hint="Six characters, shown on the screen." tone="dark">
+          <Field label="Workshop code" hint="Six characters, shown on the screen.">
             <input
-              className={`${inputStylesDark} font-mono text-[24px] uppercase tracking-[0.3em]`}
+              className={`${inputStyles} font-mono text-[24px] uppercase tracking-[0.3em]`}
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase().slice(0, 6))}
               placeholder="AB3K9Z"
@@ -52,9 +52,9 @@ function JoinForm() {
             />
           </Field>
 
-          <Field label="Your name" tone="dark">
+          <Field label="Your name">
             <input
-              className={inputStylesDark}
+              className={inputStyles}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Dana Okafor"
@@ -65,11 +65,10 @@ function JoinForm() {
           <Field
             label="Work email"
             hint="So you can pick up where you left off from another device."
-            tone="dark"
           >
             <input
               type="email"
-              className={inputStylesDark}
+              className={inputStyles}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="dana@company.com"
@@ -90,7 +89,7 @@ function JoinForm() {
 /** useSearchParams needs a Suspense boundary in the App Router. */
 export default function JoinPage() {
   return (
-    <Suspense fallback={<main className="min-h-dvh bg-ink" />}>
+    <Suspense fallback={<main className="min-h-dvh bg-surface" />}>
       <JoinForm />
     </Suspense>
   );

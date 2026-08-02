@@ -66,9 +66,9 @@ export function ExperienceStep({
 
   if (!setup.has_experience) {
     return (
-      <section className="border border-paper-line bg-paper-2 p-8 sm:p-10">
-        <p className="meta uppercase text-text-mute-light">03</p>
-        <h2 className="display-2 mt-3 text-text-hi-light">Build the workshop experience</h2>
+      <section className="border border-line bg-surface-2 p-8 sm:p-10">
+        <p className="meta uppercase text-text-mute">03</p>
+        <h2 className="display-2 mt-3 text-text-hi">Build the workshop experience</h2>
         <p className="measure-lede mt-4">
           A web-native workshop built from the research — not slides. You shape it afterwards by
           asking for changes.
@@ -81,7 +81,7 @@ export function ExperienceStep({
           Generate the experience →
         </Button>
         {setup.research_status !== "succeeded" ? (
-          <p className="meta mt-4 text-text-mute-light">Run the research in step 02 first.</p>
+          <p className="meta mt-4 text-text-mute">Run the research in step 02 first.</p>
         ) : null}
       </section>
     );
@@ -104,7 +104,7 @@ export function ExperienceStep({
   return (
     <div>
       {/* --- the three controls --------------------------------------------- */}
-      <div className="flex flex-wrap items-center gap-4 border-b border-paper-line pb-6">
+      <div className="flex flex-wrap items-center gap-4 border-b border-line pb-6">
         {live ? (
           <button
             onClick={copyLink}
@@ -124,7 +124,7 @@ export function ExperienceStep({
 
         <button
           onClick={() => setVersionsOpen(true)}
-          className="meta border border-paper-line px-5 py-3 uppercase tracking-[0.14em] text-text-hi-light transition-colors hover:border-signal hover:text-signal"
+          className="meta border border-line px-5 py-3 uppercase tracking-[0.14em] text-text-hi transition-colors hover:border-signal hover:text-signal"
         >
           Versions · {versions.length}
         </button>
@@ -136,8 +136,8 @@ export function ExperienceStep({
           className={cx(
             "meta border px-5 py-3 uppercase tracking-[0.14em] transition-colors",
             live
-              ? "border-paper-line text-text-hi-light hover:border-signal hover:text-signal"
-              : "pointer-events-none border-paper-line text-text-mute-light opacity-45",
+              ? "border-line text-text-hi hover:border-signal hover:text-signal"
+              : "pointer-events-none border-line text-text-mute opacity-45",
           )}
         >
           Attendee view ↗
@@ -148,7 +148,7 @@ export function ExperienceStep({
             Live · code {workshop.join_code}
           </span>
         ) : (
-          <span className="meta uppercase text-text-mute-light">
+          <span className="meta uppercase text-text-mute">
             Attendees can join once you launch
           </span>
         )}
@@ -163,20 +163,20 @@ export function ExperienceStep({
             <DocumentFrame
               src={contentUrl}
               title="Workshop Experience preview"
-              className="w-full border border-paper-line bg-ink"
+              className="w-full border border-line bg-surface"
               style={{ aspectRatio: "16 / 10" }}
             />
           ) : (
-            <div className="flex aspect-[16/10] items-center justify-center border border-dashed border-paper-line">
-              <p className="meta text-text-mute-light">Loading the preview…</p>
+            <div className="flex aspect-[16/10] items-center justify-center border border-dashed border-line">
+              <p className="meta text-text-mute">Loading the preview…</p>
             </div>
           )}
-          <p className="meta mt-3 text-text-mute-light">
+          <p className="meta mt-3 text-text-mute">
             Attendees see this with the polls, questions and AI Lab controls around it.
           </p>
         </div>
 
-        <div className="border border-paper-line bg-paper-2 p-6 text-text-lo-light">
+        <div className="border border-line bg-surface-2 p-6 text-text-lo">
           <EditChat
             base={base}
             versionId={selectedId}
@@ -238,12 +238,12 @@ function VersionsDialog({
       role="dialog"
       aria-modal="true"
       aria-label="Versions"
-      className="fixed inset-0 z-40 flex items-center justify-center bg-ink/60 p-6"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-scrim p-6"
     >
-      <div className="max-h-[80dvh] w-full max-w-[560px] overflow-y-auto border border-paper-line bg-paper p-8">
+      <div className="max-h-[80dvh] w-full max-w-[560px] overflow-y-auto border border-line bg-surface p-8">
         <div className="flex items-baseline justify-between">
-          <h3 className="display-3 text-text-hi-light">Versions</h3>
-          <button onClick={onClose} className="meta uppercase text-text-mute-light hover:text-signal">
+          <h3 className="display-3 text-text-hi">Versions</h3>
+          <button onClick={onClose} className="meta uppercase text-text-mute hover:text-signal">
             Close
           </button>
         </div>
@@ -252,28 +252,28 @@ function VersionsDialog({
           attendees see.
         </p>
 
-        <ul className="mt-8 border-t border-paper-line">
+        <ul className="mt-8 border-t border-line">
           {[...versions].reverse().map((version) => (
-            <li key={version.id} className="border-b border-paper-line py-5">
+            <li key={version.id} className="border-b border-line py-5">
               <div className="flex flex-wrap items-baseline justify-between gap-4">
                 <div>
-                  <p className="display-3 text-text-hi-light">
+                  <p className="display-3 text-text-hi">
                     v{version.ordinal}
                     {version.enabled_at ? (
                       <span className="meta ml-3 uppercase text-telemetry">live</span>
                     ) : null}
                     {version.id === selectedId ? (
-                      <span className="meta ml-3 uppercase text-text-mute-light">previewing</span>
+                      <span className="meta ml-3 uppercase text-text-mute">previewing</span>
                     ) : null}
                   </p>
-                  <p className="meta mt-1 text-text-mute-light">
+                  <p className="meta mt-1 text-text-mute">
                     {new Date(version.created_at).toLocaleString()} · {version.kind}
                   </p>
                 </div>
                 <div className="flex items-center gap-5">
                   <button
                     onClick={() => onSelect(version.id)}
-                    className="meta uppercase text-text-lo-light hover:text-signal"
+                    className="meta uppercase text-text-lo hover:text-signal"
                   >
                     Preview
                   </button>
@@ -281,7 +281,7 @@ function VersionsDialog({
                     <button
                       onClick={() => onMakeLive(version.id)}
                       disabled={busy}
-                      className="meta uppercase text-text-lo-light hover:text-signal"
+                      className="meta uppercase text-text-lo hover:text-signal"
                     >
                       Make live
                     </button>

@@ -4,6 +4,17 @@
    Tilicho design system — tokens are taken verbatim from docs/DESIGN.md.
    Do not add a colour here that is not in that file. No gradients, no shadows.
    One Signal-red moment per view; Telemetry green is status only.
+
+   TWO LAYERS, and the distinction matters:
+
+   1. The PALETTE below (`ink`, `paper`, `signal`, `text-*-dark`, `text-*-light`)
+      is fixed. These are the brand's actual colours and never move.
+   2. The SEMANTIC tokens (`surface`, `line`, `text-hi`, …) point at one half of
+      that palette and are swapped by `[data-theme]` on <html>.
+
+   Components use layer 2 only. A component that writes `text-text-hi-light`
+   has hardcoded a theme and will be wrong in the other one — the whole product
+   renders in a single theme the viewer chooses, on every surface.
    --------------------------------------------------------------------------- */
 
 @theme {
@@ -43,6 +54,57 @@
   --breakpoint-participant: 390px;
 }
 
+/* --- layer 2: what components actually use --------------------------------
+   `inline` makes the utilities emit `var(--surface)` directly rather than a
+   snapshot of it, which is what lets the values below re-resolve when the
+   theme attribute changes. Without it, swapping the theme would do nothing.
+   --------------------------------------------------------------------------- */
+@theme inline {
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-text-hi: var(--text-hi);
+  --color-text-lo: var(--text-lo);
+  --color-text-mute: var(--text-mute);
+  /* Red that stays legible AS TEXT on the current ground. Full Signal on ink,
+     Signal-deep on paper — #E00917 on #F2F3F1 does not clear 4.5:1. */
+  --color-signal-ink: var(--signal-ink);
+  --color-scrim: var(--scrim);
+}
+
+/* Light is the default so that a document rendered before the theme script
+   runs is never a flash of black. The script below corrects it pre-paint. */
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --surface: #f2f3f1;
+  --surface-2: #fbfbfa;
+  --surface-3: #ffffff;
+  --line: rgb(10 14 22 / 0.1);
+  --line-strong: rgb(10 14 22 / 0.22);
+  --text-hi: #11161e;
+  --text-lo: #525c69;
+  --text-mute: #8a929c;
+  --signal-ink: #7e0a11;
+  --scrim: rgb(10 14 22 / 0.6);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #0a0e16;
+  --surface-2: #0f141e;
+  --surface-3: #161d29;
+  --line: rgb(255 255 255 / 0.09);
+  --line-strong: rgb(255 255 255 / 0.22);
+  --text-hi: #ebeef3;
+  --text-lo: #8a96a6;
+  --text-mute: #5e6a7a;
+  --signal-ink: #e00917;
+  --scrim: rgb(0 0 0 / 0.72);
+}
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
@@ -51,8 +113,8 @@
   body {
     font-family: var(--font-sans);
     line-height: 1.65;
-    background: var(--color-paper);
-    color: var(--color-text-lo-light);
+    background: var(--surface);
+    color: var(--text-lo);
   }
 
   ::selection {
@@ -168,10 +230,7 @@
 }
 
 @layer utilities {
-  .hairline-dark {
-    border-color: var(--color-ink-line);
-  }
-  .hairline-light {
-    border-color: var(--color-paper-line);
+  .hairline {
+    border-color: var(--line);
   }
 }

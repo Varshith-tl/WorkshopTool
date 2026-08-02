@@ -72,9 +72,9 @@ export function AddWorkshop({
     title.trim().length > 0 && (origin === "new" || sources.length > 0) && !busy;
 
   return (
-    <form onSubmit={create} className="max-w-2xl border-t border-paper-line pt-10">
+    <form onSubmit={create} className="max-w-2xl border-t border-line pt-10">
       <fieldset>
-        <legend className="kicker mb-4 text-text-mute-light">What kind of workshop?</legend>
+        <legend className="kicker mb-4 text-text-mute">What kind of workshop?</legend>
         <div className="grid gap-3 sm:grid-cols-2">
           <OriginCard
             selected={origin === "new"}
@@ -98,15 +98,15 @@ export function AddWorkshop({
 
       {origin === "connected" ? (
         <fieldset className="mt-10">
-          <legend className="kicker mb-1 text-text-mute-light">Build on which sessions?</legend>
-          <p className="meta mb-4 text-text-mute-light">
+          <legend className="kicker mb-1 text-text-mute">Build on which sessions?</legend>
+          <p className="meta mb-4 text-text-mute">
             Their research, contributions and opportunities carry forward.
           </p>
-          <ul className="border-t border-paper-line">
+          <ul className="border-t border-line">
             {existing.map((workshop) => {
               const chosen = sources.includes(workshop.id);
               return (
-                <li key={workshop.id} className="border-b border-paper-line">
+                <li key={workshop.id} className="border-b border-line">
                   <label className="flex cursor-pointer items-center gap-4 py-4">
                     <input
                       type="checkbox"
@@ -125,15 +125,15 @@ export function AddWorkshop({
                       className={cx(
                         "flex h-5 w-5 shrink-0 items-center justify-center border transition-colors",
                         chosen
-                          ? "border-text-hi-light bg-text-hi-light text-paper"
-                          : "border-paper-line",
+                          ? "border-text-hi bg-text-hi text-surface"
+                          : "border-line",
                       )}
                     >
                       {chosen ? "✓" : ""}
                     </span>
                     <span className="flex flex-1 flex-wrap items-baseline justify-between gap-3">
-                      <span className="text-[16px] text-text-hi-light">{workshop.title}</span>
-                      <span className="meta uppercase text-text-mute-light">
+                      <span className="text-[16px] text-text-hi">{workshop.title}</span>
+                      <span className="meta uppercase text-text-mute">
                         {workshop.status}
                         {workshop.origin === "connected" ? " · connected" : ""}
                       </span>
@@ -169,7 +169,7 @@ export function AddWorkshop({
         <button
           type="button"
           onClick={reset}
-          className="meta uppercase text-text-mute-light hover:text-signal"
+          className="meta uppercase text-text-mute hover:text-signal"
         >
           Cancel
         </button>
@@ -201,12 +201,12 @@ function OriginCard({
       className={cx(
         "border p-6 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45",
         selected
-          ? "border-text-hi-light"
-          : "border-paper-line hover:border-text-mute-light",
+          ? "border-text-hi"
+          : "border-line hover:border-text-mute",
       )}
     >
-      <span className="display-3 block text-text-hi-light">{title}</span>
-      <span className="mt-3 block text-[15px] text-text-lo-light">{body}</span>
+      <span className="display-3 block text-text-hi">{title}</span>
+      <span className="mt-3 block text-[15px] text-text-lo">{body}</span>
     </button>
   );
 }

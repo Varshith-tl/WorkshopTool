@@ -35,24 +35,24 @@ export default function WorkspacePage({ params }: { params: Promise<{ workspaceI
   return (
     <main>
       <section className="shell pt-[78px] pb-[var(--spacing-section-sm)] md:pt-[116px]">
-        <Link href="/" className="meta uppercase text-text-mute-light hover:text-signal">
+        <Link href="/" className="meta uppercase text-text-mute hover:text-signal">
           ← All workspaces
         </Link>
-        <Kicker tone="light">
+        <Kicker>
           <span className="mt-10 block">Workspace</span>
         </Kicker>
-        <h1 className="display-1 mt-4 text-text-hi-light">{workspace?.name ?? "…"}</h1>
+        <h1 className="display-1 mt-4 text-text-hi">{workspace?.name ?? "…"}</h1>
         <AccentRule className="mt-8" />
-        <nav className="mt-10 flex flex-wrap gap-8 border-t border-paper-line pt-8">
+        <nav className="mt-10 flex flex-wrap gap-8 border-t border-line pt-8">
           <Link
             href={`/w/${workspaceId}/intelligence`}
-            className="meta uppercase text-text-mute-light hover:text-signal"
+            className="meta uppercase text-text-mute hover:text-signal"
           >
             Company intelligence →
           </Link>
           <Link
             href={`/w/${workspaceId}/settings`}
-            className="meta uppercase text-text-mute-light hover:text-signal"
+            className="meta uppercase text-text-mute hover:text-signal"
           >
             Team →
           </Link>
@@ -70,29 +70,29 @@ export default function WorkspacePage({ params }: { params: Promise<{ workspaceI
 
       <section className="shell pb-[var(--spacing-section)]">
         {workshops === null ? (
-          <p className="meta border-t border-paper-line py-20 text-text-mute-light">Loading…</p>
+          <p className="meta border-t border-line py-20 text-text-mute">Loading…</p>
         ) : workshops.length === 0 ? (
           <EmptyState
             title="No workshops in this workspace"
             body="A workshop holds the generated experience, the participants and everything they contribute."
           />
         ) : (
-          <ul className="border-t border-paper-line">
+          <ul className="border-t border-line">
             {workshops.map((workshop) => (
-              <li key={workshop.id} className="wipe border-b border-paper-line">
+              <li key={workshop.id} className="wipe border-b border-line">
                 <Link
                   href={`/w/${workspaceId}/workshops/${workshop.id}`}
-                  className="flex flex-wrap items-baseline justify-between gap-4 py-7 pl-6 transition-colors hover:bg-paper-2"
+                  className="flex flex-wrap items-baseline justify-between gap-4 py-7 pl-6 transition-colors hover:bg-surface-2"
                 >
-                  <span className="display-3 text-text-hi-light">{workshop.title}</span>
+                  <span className="display-3 text-text-hi">{workshop.title}</span>
                   <span className="flex items-center gap-6">
                     {workshop.origin === "connected" ? (
-                      <span className="meta uppercase text-text-mute-light">
+                      <span className="meta uppercase text-text-mute">
                         builds on {workshop.source_workshop_ids.length}
                       </span>
                     ) : null}
                     <StatusPill status={workshop.status} />
-                    <span className="meta uppercase tracking-[0.18em] text-text-mute-light">
+                    <span className="meta uppercase tracking-[0.18em] text-text-mute">
                       {workshop.join_code}
                     </span>
                   </span>

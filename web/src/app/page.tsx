@@ -40,8 +40,8 @@ export default function WorkspacesPage() {
   return (
     <main>
       <section className="shell pt-[78px] pb-[var(--spacing-section-sm)] md:pt-[116px]">
-        <Kicker tone="light">Tilicho Labs</Kicker>
-        <h1 className="display-1 mt-6 text-text-hi-light">Customer workspaces</h1>
+        <Kicker>Tilicho Labs</Kicker>
+        <h1 className="display-1 mt-6 text-text-hi">Customer workspaces</h1>
         <AccentRule className="mt-8" />
         <p className="measure-lede mt-8">
           Every engagement gets one workspace. Research, the workshop experience, participant
@@ -50,7 +50,7 @@ export default function WorkspacesPage() {
       </section>
 
       <section className="shell pb-[var(--spacing-section-sm)]">
-        <form onSubmit={createWorkspace} className="max-w-xl border-t border-paper-line pt-10">
+        <form onSubmit={createWorkspace} className="max-w-xl border-t border-line pt-10">
           <Field label="New workspace" hint="Use the customer's company name.">
             <input
               className={inputStyles}
@@ -69,22 +69,22 @@ export default function WorkspacesPage() {
 
       <section className="shell pb-[var(--spacing-section)]">
         {workspaces === null ? (
-          <p className="meta border-t border-paper-line py-20 text-text-mute-light">Loading…</p>
+          <p className="meta border-t border-line py-20 text-text-mute">Loading…</p>
         ) : workspaces.length === 0 ? (
           <EmptyState
             title="No workspaces yet"
             body="Create the first one above. You will be added to it as an admin."
           />
         ) : (
-          <ul className="border-t border-paper-line">
+          <ul className="border-t border-line">
             {workspaces.map((workspace) => (
-              <li key={workspace.id} className="wipe border-b border-paper-line">
+              <li key={workspace.id} className="wipe border-b border-line">
                 <Link
                   href={`/w/${workspace.id}`}
-                  className="flex items-baseline justify-between gap-6 py-7 pl-6 transition-colors hover:bg-paper-2"
+                  className="flex items-baseline justify-between gap-6 py-7 pl-6 transition-colors hover:bg-surface-2"
                 >
-                  <span className="display-3 text-text-hi-light">{workspace.name}</span>
-                  <span className="meta shrink-0 uppercase text-text-mute-light">
+                  <span className="display-3 text-text-hi">{workspace.name}</span>
+                  <span className="meta shrink-0 uppercase text-text-mute">
                     {workspace.slug} →
                   </span>
                 </Link>

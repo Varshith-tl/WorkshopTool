@@ -61,9 +61,28 @@ Every page must be suitable for both interaction and projection without a separa
 
 **Rule:** monochrome ink/paper system with ONE red accent per view. No gradients, glows, or shadows.
 
+### Semantic tokens — what components actually use
+
+The palette above is fixed. It is never referenced directly by a component. Instead, each half of it is bound to a **semantic token**, and `[data-theme]` on `<html>` decides which half is live.
+
+| Semantic token | Light theme | Dark theme |
+|---|---|---|
+| `surface` | Paper `#F2F3F1` | Ink `#0A0E16` |
+| `surface-2` | Paper 2 `#FBFBFA` | Ink 2 `#0F141E` |
+| `surface-3` | `#FFFFFF` | Ink 3 `#161D29` |
+| `line` | `rgba(10,14,22,.10)` | `rgba(255,255,255,.09)` |
+| `line-strong` | `rgba(10,14,22,.22)` | `rgba(255,255,255,.22)` |
+| `text-hi` / `text-lo` / `text-mute` | `#11161E` / `#525C69` / `#8A929C` | `#EBEEF3` / `#8A96A6` / `#5E6A7A` |
+| `signal-ink` (red **as text**) | Signal deep `#7E0A11` | Signal `#E00917` |
+| `scrim` (modal backdrop) | `rgba(10,14,22,.60)` | `rgba(0,0,0,.72)` |
+
+`signal-ink` exists because `#E00917` on `#F2F3F1` does not clear 4.5:1. Red **as a fill** is always `signal`; red **as text** is always `signal-ink`.
+
+**A component that writes `text-text-hi-light` or `bg-ink` has hardcoded a theme and is a bug.** Use the semantic token; it is correct in both.
+
 ## Composition rules
 
-- Max-width **1180px**, side padding **28px**, section rhythm **116px** desktop / **78px** mobile. Alternate ink and paper sections.
+- Max-width **1180px**, side padding **28px**, section rhythm **116px** desktop / **78px** mobile.
 - **Everything left-aligned.** Never centre body text. Never scatter the red — one accent moment per view.
 - Hairline dividers (ink-line / paper-line) carry separation. No boxes, no heavy fills.
 - Motifs, sparingly: oversized ghost numerals/words at ~4% opacity; a red left-accent wipe on hover; subtle scroll-reveal motion.
@@ -72,11 +91,22 @@ Every page must be suitable for both interaction and projection without a separa
 - Flat only. No gradients, drop shadows, glow, stock photography, or dashboard/feature-matrix chrome.
 - Logo: red double-chevron TL mark + Space Grotesk 600 wordmark. White wordmark on dark, ink on light, mark stays red. Clearspace >= mark height. Never recolour, stretch, rotate, or add effects.
 
+## Theme
+
+**One theme for the whole product, chosen by the viewer.** Light and dark are both first-class; every surface — Edit, Stage, Participant, and the generated Workshop Experience inside its sandbox — renders in whichever one is active. There is no surface that is "the dark one".
+
+- Stored under `tilicho-theme`; with no stored choice we follow `prefers-color-scheme`, and keep following it until the viewer overrides it.
+- Applied by a **blocking inline script in `<head>`**. A React effect is too late — the page would paint the wrong theme first, on every load.
+- The workshop document is on an opaque origin and cannot read our stylesheet, so the theme is pushed to it as a `SET_THEME` host-SDK message. **Generated documents must honour `[data-theme]` on `<html>`** and use `prefers-color-scheme` only as the pre-message default.
+- The toggle is mounted globally but hidden on Stage and Participant mode: nobody changes theme mid-presentation, and a stray control on a projector is worse than an absent one.
+
+Contrast is a floor, not a preference: body text clears **4.5:1** and large display text **3:1** in *both* themes. A colour that only passes in one of them is not done.
+
 ## Per-surface treatment
 
 ### Web — Edit Mode & admin (web/**)
 
-Paper ground. Dense-but-airy authoring UI: hairline-divided panels, mono labels for every field and status, red reserved for the single primary action on screen (Save, Enable Workshop).
+Dense-but-airy authoring UI: hairline-divided panels, mono labels for every field and status, red reserved for the single primary action on screen (Save, Enable Workshop).
 
 The edit surface sits beside a live preview. The preview renders the real Workshop Experience component tree, not an approximation — if the preview and Stage Mode can diverge, the preview is a lie.
 
@@ -84,7 +114,7 @@ Chat-driven editing: the transcript is IBM Plex Sans body, the AI's proposed dif
 
 ### Web — Stage Mode & Participant Mode (web/**)
 
-**Stage Mode** — ink ground by default, alternating to paper for contrast sections. One idea per view. Display H1 at the top of the clamp, generous negative space, section dividers carry a giant ghost numeral and a red tick. Red as an accent line or underline, never a red-filled view. Keyboard navigation (arrows, space, Esc) and a presenter-visible section index. Must read from the back of a room at 1920.
+**Stage Mode** — renders in the active theme like everything else. One idea per view. Display H1 at the top of the clamp, generous negative space, section dividers carry a giant ghost numeral and a red tick. Red as an accent line or underline, never a red-filled view. Keyboard navigation (arrows, space, Esc) and a presenter-visible section index. Must read from the back of a room at 1920.
 
 **Participant Mode** — same content, 390px-first. Single column, 28px padding, touch targets >= 44px. The pain-point capture screen comes before the Workshop Experience and is skippable. A floating red action button stays available to add further pain points once inside. Status uses Telemetry green only — live, submitted, connected.
 

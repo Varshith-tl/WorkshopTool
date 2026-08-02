@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans, Space_Grotesk } from "next/font/google";
+import { GlobalThemeToggle, THEME_SCRIPT } from "@/components/theme";
 import "./globals.css";
 
 // next/font self-hosts these at build time — no runtime request to Google.
@@ -32,11 +33,21 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
+    // The inline script writes data-theme before React hydrates, so the server
+    // markup and the DOM legitimately differ on that one attribute.
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${spaceGrotesk.variable} ${plexSans.variable} ${plexMono.variable}`}
     >
-      <body className="min-h-dvh bg-paper text-text-lo-light antialiased">{children}</body>
+      <head>
+        {/* Must be blocking and in <head>: anything later paints the wrong theme first. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
+      <body className="min-h-dvh bg-surface text-text-lo antialiased">
+        {children}
+        <GlobalThemeToggle />
+      </body>
     </html>
   );
 }

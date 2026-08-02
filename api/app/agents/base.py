@@ -140,9 +140,16 @@ def _stub_document(title: str) -> str:
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title>
 <style>
-  :root {{ --ink:#0A0E16; --paper:#F2F3F1; --signal:#E00917; --text-lo:#8A96A6; }}
+  /* The host owns the theme and pushes it in as [data-theme] via the SDK. The
+     media query only covers the instant before that message arrives. */
+  :root {{ --signal:#E00917; --surface:#0A0E16; --text-hi:#EBEEF3; --text-lo:#8A96A6; }}
+  @media (prefers-color-scheme: light) {{
+    :root {{ --surface:#F2F3F1; --text-hi:#11161E; --text-lo:#525C69; }}
+  }}
+  [data-theme="dark"] {{ --surface:#0A0E16; --text-hi:#EBEEF3; --text-lo:#8A96A6; }}
+  [data-theme="light"] {{ --surface:#F2F3F1; --text-hi:#11161E; --text-lo:#525C69; }}
   * {{ box-sizing:border-box; margin:0; }}
-  body {{ background:var(--ink); color:#EBEEF3;
+  body {{ background:var(--surface); color:var(--text-hi);
          font-family:'IBM Plex Sans',system-ui,sans-serif; line-height:1.6; }}
   section {{ min-height:100vh; display:flex; flex-direction:column; justify-content:center;
              max-width:1180px; margin:0 auto; padding:78px 28px; }}

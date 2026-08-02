@@ -4,7 +4,7 @@
 
 import { use, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AccentRule, Button, ErrorNote, Field, inputStylesDark } from "@/components/ui";
+import { AccentRule, Button, ErrorNote, Field, inputStyles } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 
 export default function AcceptInvitePage({ params }: { params: Promise<{ token: string }> }) {
@@ -32,10 +32,10 @@ export default function AcceptInvitePage({ params }: { params: Promise<{ token: 
   }
 
   return (
-    <main className="min-h-dvh bg-ink text-text-lo-dark">
+    <main className="min-h-dvh bg-surface text-text-lo">
       <div className="shell flex min-h-dvh max-w-[560px] flex-col justify-center py-[78px]">
-        <p className="kicker text-text-mute-dark">Tilicho Labs</p>
-        <h1 className="display-1 mt-6 text-text-hi-dark">You have been invited</h1>
+        <p className="kicker text-text-mute">Tilicho Labs</p>
+        <h1 className="display-1 mt-6 text-text-hi">You have been invited</h1>
         <AccentRule className="mt-8" />
         <p className="measure-lede mt-8">
           Accept to join this customer workspace. Your email came from the invitation, so there is
@@ -43,9 +43,9 @@ export default function AcceptInvitePage({ params }: { params: Promise<{ token: 
         </p>
 
         <form onSubmit={accept} className="mt-12">
-          <Field label="Your name" tone="dark">
+          <Field label="Your name">
             <input
-              className={inputStylesDark}
+              className={inputStyles}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Dana Okafor"

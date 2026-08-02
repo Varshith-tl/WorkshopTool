@@ -21,7 +21,8 @@
  * the opaque origin is still doing the real work.
  */
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
+import { useTheme } from "@/components/theme";
 
 const CSP = [
   "default-src 'none'",
@@ -51,6 +52,10 @@ const HOST_SDK = `
   window.addEventListener("message", function (event) {
     var msg = event.data;
     if (!msg || msg.source !== "workshop-host") return;
+    // The host owns the theme; the document renders in whichever one it is told.
+    if (msg.type === "SET_THEME") {
+      document.documentElement.setAttribute("data-theme", msg.payload.theme);
+    }
     if (msg.type === "GOTO_SECTION") {
       var target = document.querySelectorAll("[data-section]")[msg.payload.index];
       if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -93,6 +98,19 @@ export function DocumentFrame({
   goToSection?: number;
 }) {
   const ref = useRef<HTMLIFrameElement>(null);
+  const { theme } = useTheme();
+
+  // The document is on an opaque origin and cannot see our stylesheet, so the
+  // theme is pushed to it. Changes mid-session are broadcast by the toggle
+  // itself; this covers the first paint of a frame that has just loaded.
+  const sendTheme = useCallback(() => {
+    ref.current?.contentWindow?.postMessage(
+      { source: "workshop-host", type: "SET_THEME", payload: { theme } },
+      "*",
+    );
+  }, [theme]);
+
+  useEffect(sendTheme, [sendTheme]);
 
   useEffect(() => {
     function handle(event: MessageEvent) {
@@ -120,6 +138,7 @@ export function DocumentFrame({
       title={title}
       className={className}
       style={style}
+      onLoad={sendTheme}
       sandbox="allow-scripts"
       {...(src
         ? { src }

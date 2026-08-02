@@ -11,7 +11,7 @@
 
 import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
-import { Button, ErrorNote, Field, Kicker, cx, inputStylesDark } from "@/components/ui";
+import { Button, ErrorNote, Field, Kicker, cx, inputStyles } from "@/components/ui";
 import {
   ApiError,
   DIMENSIONS,
@@ -89,17 +89,17 @@ export default function RunConsole({
   const openQuestions = questions.filter((q) => q.status === "open");
 
   return (
-    <main className="min-h-dvh bg-ink text-text-lo-dark">
-      <header className="border-b border-white/10">
+    <main className="min-h-dvh bg-surface text-text-lo">
+      <header className="border-b border-line">
         <div className="shell flex flex-wrap items-center justify-between gap-6 py-6">
           <div>
             <Link
               href={`/w/${workspaceId}/workshops/${workshopId}`}
-              className="meta uppercase text-text-mute-dark hover:text-signal"
+              className="meta uppercase text-text-mute hover:text-signal"
             >
               ← Edit mode
             </Link>
-            <h1 className="display-3 mt-3 text-text-hi-dark">Run console</h1>
+            <h1 className="display-3 mt-3 text-text-hi">Run console</h1>
           </div>
           <div className="flex flex-wrap items-center gap-8">
             <Stat label="Contributions" value={painPoints.length} />
@@ -114,7 +114,7 @@ export default function RunConsole({
         </div>
       </header>
 
-      <nav className="border-b border-white/10">
+      <nav className="border-b border-line">
         <div className="shell flex gap-8">
           {TABS.map((entry) => (
             <button
@@ -124,13 +124,13 @@ export default function RunConsole({
               className={cx(
                 "kicker relative py-5 transition-colors",
                 tab === entry.key
-                  ? "text-text-hi-dark"
-                  : "text-text-mute-dark hover:text-text-lo-dark",
+                  ? "text-text-hi"
+                  : "text-text-mute hover:text-text-lo",
               )}
             >
               {entry.label}
               {tab === entry.key ? (
-                <span className="absolute inset-x-0 bottom-0 h-[2px] bg-text-hi-dark" />
+                <span className="absolute inset-x-0 bottom-0 h-[2px] bg-text-hi" />
               ) : null}
             </button>
           ))}
@@ -155,9 +155,9 @@ export default function RunConsole({
 
 function Stat({ label, value, accent }: { label: string; value: number; accent?: boolean }) {
   return (
-    <p className="meta uppercase text-text-mute-dark">
+    <p className="meta uppercase text-text-mute">
       {label}{" "}
-      <span className={cx("ml-2 text-[16px]", accent ? "text-telemetry" : "text-text-hi-dark")}>
+      <span className={cx("ml-2 text-[16px]", accent ? "text-telemetry" : "text-text-hi")}>
         {value}
       </span>
     </p>
@@ -184,21 +184,21 @@ function RoomTab({ painPoints }: { painPoints: PainPoint[] }) {
   return (
     <Panel title="What the room has contributed">
       {painPoints.length === 0 ? (
-        <p className="measure-lede text-text-mute-dark">
+        <p className="measure-lede text-text-mute">
           Nothing yet. Contributions appear here the moment someone submits.
         </p>
       ) : (
         <>
-          <div className="flex flex-wrap gap-8 border-b border-white/10 pb-6">
+          <div className="flex flex-wrap gap-8 border-b border-line pb-6">
             {Object.entries(byCategory).map(([category, count]) => (
               <Stat key={category} label={category.replace(/_/g, " ")} value={count} />
             ))}
           </div>
           <ul className="mt-2">
             {painPoints.map((point) => (
-              <li key={point.id} className="border-b border-white/10 py-5">
-                <p className="text-[15px] text-text-lo-dark">{point.text}</p>
-                <p className="meta mt-2 uppercase text-text-mute-dark">
+              <li key={point.id} className="border-b border-line py-5">
+                <p className="text-[15px] text-text-lo">{point.text}</p>
+                <p className="meta mt-2 uppercase text-text-mute">
                   {point.category.replace(/_/g, " ")}
                 </p>
               </li>
@@ -241,17 +241,17 @@ function PollsTab({
     <div className="grid gap-12 lg:grid-cols-[1fr_360px]">
       <Panel title="Polls">
         {polls.length === 0 ? (
-          <p className="measure-lede text-text-mute-dark">No polls yet.</p>
+          <p className="measure-lede text-text-mute">No polls yet.</p>
         ) : (
           <ul>
             {polls.map((poll) => {
               const total = poll.options.reduce((sum, o) => sum + (o.votes ?? 0), 0);
               return (
-                <li key={poll.id} className="border-b border-white/10 py-6">
+                <li key={poll.id} className="border-b border-line py-6">
                   <div className="flex flex-wrap items-baseline justify-between gap-4">
-                    <p className="display-3 text-text-hi-dark">{poll.question}</p>
+                    <p className="display-3 text-text-hi">{poll.question}</p>
                     <div className="flex items-center gap-4">
-                      <span className="meta uppercase text-text-mute-dark">{poll.status}</span>
+                      <span className="meta uppercase text-text-mute">{poll.status}</span>
                       {poll.status === "draft" ? (
                         <button
                           onClick={() => act(() => api.post(`${base}/polls/${poll.id}/launch`))}
@@ -276,13 +276,13 @@ function PollsTab({
                       return (
                         <li key={option.id}>
                           <div className="flex items-baseline justify-between gap-4">
-                            <span className="text-[15px] text-text-lo-dark">{option.label}</span>
-                            <span className="meta text-text-mute-dark">
+                            <span className="text-[15px] text-text-lo">{option.label}</span>
+                            <span className="meta text-text-mute">
                               {votes} · {share}%
                             </span>
                           </div>
-                          <div className="mt-1 h-[2px] bg-white/10">
-                            <div className="h-full bg-white/40" style={{ width: `${share}%` }} />
+                          <div className="mt-1 h-[2px] bg-line">
+                            <div className="h-full bg-line-strong" style={{ width: `${share}%` }} />
                           </div>
                         </li>
                       );
@@ -298,23 +298,23 @@ function PollsTab({
       <aside>
         <Kicker>New poll</Kicker>
         <div className="mt-6 space-y-8">
-          <Field label="Question" tone="dark">
+          <Field label="Question">
             <input
-              className={inputStylesDark}
+              className={inputStyles}
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               placeholder="Where would AI help most?"
             />
           </Field>
-          <Field label="Options" hint="One per line. At least two." tone="dark">
+          <Field label="Options" hint="One per line. At least two.">
             <textarea
-              className={`${inputStylesDark} min-h-[120px] resize-none`}
+              className={`${inputStyles} min-h-[120px] resize-none`}
               value={options}
               onChange={(e) => setOptions(e.target.value)}
               placeholder={"Finance\nOperations\nCustomer support"}
             />
           </Field>
-          <Button variant="ghost" tone="dark" onClick={create} disabled={!question.trim() || parsedCount < 2}>
+          <Button variant="ghost" onClick={create} disabled={!question.trim() || parsedCount < 2}>
             Create poll →
           </Button>
         </div>
@@ -340,16 +340,16 @@ function QuestionsTab({
   return (
     <Panel title="Questions from the room">
       {questions.length === 0 ? (
-        <p className="measure-lede text-text-mute-dark">Nothing asked yet.</p>
+        <p className="measure-lede text-text-mute">Nothing asked yet.</p>
       ) : (
         <ul>
           {questions.map((question) => (
-            <li key={question.id} className="border-b border-white/10 py-5">
+            <li key={question.id} className="border-b border-line py-5">
               <div className="flex flex-wrap items-baseline justify-between gap-4">
                 <p
                   className={cx(
                     "measure text-[15px]",
-                    question.status === "open" ? "text-text-hi-dark" : "text-text-mute-dark",
+                    question.status === "open" ? "text-text-hi" : "text-text-mute",
                   )}
                 >
                   {question.text}
@@ -365,13 +365,13 @@ function QuestionsTab({
                       </button>
                       <button
                         onClick={() => setStatus(question.id, "dismissed")}
-                        className="meta uppercase text-text-mute-dark hover:text-signal"
+                        className="meta uppercase text-text-mute hover:text-signal"
                       >
                         Dismiss
                       </button>
                     </>
                   ) : (
-                    <span className="meta uppercase text-text-mute-dark">{question.status}</span>
+                    <span className="meta uppercase text-text-mute">{question.status}</span>
                   )}
                 </div>
               </div>
@@ -421,23 +421,23 @@ function LabTab({
   return (
     <div className="grid gap-12 lg:grid-cols-[1fr_360px]">
       <Panel title="Exercises">
-        <p className="measure-lede mb-6 text-text-mute-dark">
+        <p className="measure-lede mb-6 text-text-mute">
           Participants use Google&apos;s own products signed in as themselves. The platform holds
           the task and their reflection — it never sends their prompts anywhere.
         </p>
         {exercises.length === 0 ? (
-          <p className="measure-lede text-text-mute-dark">No exercises yet.</p>
+          <p className="measure-lede text-text-mute">No exercises yet.</p>
         ) : (
           <ul>
             {exercises.map((exercise) => {
               const stats = progressFor(exercise.id);
               return (
-                <li key={exercise.id} className="border-b border-white/10 py-6">
+                <li key={exercise.id} className="border-b border-line py-6">
                   <div className="flex flex-wrap items-baseline justify-between gap-4">
-                    <p className="display-3 text-text-hi-dark">{exercise.title}</p>
+                    <p className="display-3 text-text-hi">{exercise.title}</p>
                     <div className="flex items-center gap-4">
                       {stats ? (
-                        <span className="meta uppercase text-text-mute-dark">
+                        <span className="meta uppercase text-text-mute">
                           {stats.completed}/{stats.participants} done
                         </span>
                       ) : null}
@@ -453,17 +453,17 @@ function LabTab({
                         }
                         className={cx(
                           "meta uppercase hover:text-signal",
-                          exercise.is_active ? "text-telemetry" : "text-text-mute-dark",
+                          exercise.is_active ? "text-telemetry" : "text-text-mute",
                         )}
                       >
                         {exercise.is_active ? "Live · stop" : "Start"}
                       </button>
                     </div>
                   </div>
-                  <p className="measure mt-3 text-[15px] text-text-lo-dark">
+                  <p className="measure mt-3 text-[15px] text-text-lo">
                     {exercise.instructions}
                   </p>
-                  <p className="meta mt-3 uppercase text-text-mute-dark">{exercise.surface}</p>
+                  <p className="meta mt-3 uppercase text-text-mute">{exercise.surface}</p>
                 </li>
               );
             })}
@@ -474,24 +474,24 @@ function LabTab({
       <aside>
         <Kicker>New exercise</Kicker>
         <div className="mt-6 space-y-8">
-          <Field label="Title" tone="dark">
+          <Field label="Title">
             <input
-              className={inputStylesDark}
+              className={inputStyles}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Build a meeting summariser"
             />
           </Field>
-          <Field label="Instructions" tone="dark">
+          <Field label="Instructions">
             <textarea
-              className={`${inputStylesDark} min-h-[100px] resize-none`}
+              className={`${inputStyles} min-h-[100px] resize-none`}
               value={instructions}
               onChange={(e) => setInstructions(e.target.value)}
               placeholder="Paste a transcript and ask for decisions and owners."
             />
           </Field>
           <fieldset>
-            <legend className="kicker mb-3 text-text-mute-dark">Google surface</legend>
+            <legend className="kicker mb-3 text-text-mute">Google surface</legend>
             <div className="flex flex-wrap gap-2">
               {LAB_SURFACES.map((option) => (
                 <button
@@ -502,8 +502,8 @@ function LabTab({
                   className={cx(
                     "meta border px-4 py-2.5 uppercase tracking-[0.1em] transition-colors",
                     surface === option.value
-                      ? "border-text-hi-dark text-text-hi-dark"
-                      : "border-white/15 text-text-mute-dark hover:border-white/30",
+                      ? "border-text-hi text-text-hi"
+                      : "border-line-strong text-text-mute hover:border-line-strong",
                   )}
                 >
                   {option.label}
@@ -511,15 +511,15 @@ function LabTab({
               ))}
             </div>
           </fieldset>
-          <Field label="Suggested prompt" tone="dark">
+          <Field label="Suggested prompt">
             <textarea
-              className={`${inputStylesDark} min-h-[80px] resize-none`}
+              className={`${inputStyles} min-h-[80px] resize-none`}
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               placeholder="Summarise the decisions and owners in this transcript."
             />
           </Field>
-          <Button variant="ghost" tone="dark" onClick={create} disabled={!title.trim() || !instructions.trim()}>
+          <Button variant="ghost" onClick={create} disabled={!title.trim() || !instructions.trim()}>
             Add exercise →
           </Button>
         </div>
@@ -547,23 +547,23 @@ function OpportunitiesTab({
     <div className="grid gap-12 lg:grid-cols-[1fr_360px]">
       <Panel title="Ranked backlog">
         {opportunities.length === 0 ? (
-          <p className="measure-lede text-text-mute-dark">
+          <p className="measure-lede text-text-mute">
             No opportunities yet. The clustering agent will create these from contributions; until
             then, add them by hand.
           </p>
         ) : (
           <ul>
             {opportunities.map((opportunity, index) => (
-              <li key={opportunity.id} className="border-b border-white/10 py-6">
+              <li key={opportunity.id} className="border-b border-line py-6">
                 <div className="flex flex-wrap items-baseline justify-between gap-4">
-                  <p className="display-3 text-text-hi-dark">
-                    <span className="meta mr-4 text-text-mute-dark">
+                  <p className="display-3 text-text-hi">
+                    <span className="meta mr-4 text-text-mute">
                       {String(index + 1).padStart(2, "0")}
                     </span>
                     {opportunity.title}
                   </p>
                   <div className="flex items-center gap-4">
-                    <span className="meta uppercase text-text-mute-dark">
+                    <span className="meta uppercase text-text-mute">
                       {opportunity.score === null
                         ? "unscored"
                         : `${opportunity.score.toFixed(1)} · ${opportunity.score_source}`}
@@ -572,14 +572,14 @@ function OpportunitiesTab({
                       onClick={() =>
                         setEditing(editing === opportunity.id ? null : opportunity.id)
                       }
-                      className="meta uppercase text-text-mute-dark hover:text-signal"
+                      className="meta uppercase text-text-mute hover:text-signal"
                     >
                       {editing === opportunity.id ? "Close" : "Score"}
                     </button>
                   </div>
                 </div>
                 {opportunity.summary ? (
-                  <p className="measure mt-2 text-[15px] text-text-lo-dark">
+                  <p className="measure mt-2 text-[15px] text-text-lo">
                     {opportunity.summary}
                   </p>
                 ) : null}
@@ -604,24 +604,23 @@ function OpportunitiesTab({
       <aside>
         <Kicker>New opportunity</Kicker>
         <div className="mt-6 space-y-8">
-          <Field label="Title" tone="dark">
+          <Field label="Title">
             <input
-              className={inputStylesDark}
+              className={inputStyles}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Automate quote generation"
             />
           </Field>
-          <Field label="Summary" tone="dark">
+          <Field label="Summary">
             <textarea
-              className={`${inputStylesDark} min-h-[90px] resize-none`}
+              className={`${inputStyles} min-h-[90px] resize-none`}
               value={summary}
               onChange={(e) => setSummary(e.target.value)}
             />
           </Field>
           <Button
             variant="ghost"
-            tone="dark"
             onClick={() =>
               act(async () => {
                 await api.post(`${base}/opportunities`, {
@@ -656,11 +655,11 @@ function ScoreForm({
   );
 
   return (
-    <div className="mt-6 border-t border-white/10 pt-6">
+    <div className="mt-6 border-t border-line pt-6">
       <div className="space-y-4">
         {DIMENSIONS.map((dimension) => (
           <div key={dimension.value} className="flex flex-wrap items-center justify-between gap-4">
-            <span className="meta uppercase text-text-mute-dark">{dimension.label}</span>
+            <span className="meta uppercase text-text-mute">{dimension.label}</span>
             <div className="flex gap-1">
               {[1, 2, 3, 4, 5].map((value) => (
                 <button
@@ -672,8 +671,8 @@ function ScoreForm({
                   className={cx(
                     "meta h-9 w-9 border transition-colors",
                     scores[dimension.value] === value
-                      ? "border-text-hi-dark text-text-hi-dark"
-                      : "border-white/15 text-text-mute-dark hover:border-white/30",
+                      ? "border-text-hi text-text-hi"
+                      : "border-line-strong text-text-mute hover:border-line-strong",
                   )}
                 >
                   {value}
@@ -683,7 +682,7 @@ function ScoreForm({
           </div>
         ))}
       </div>
-      <Button variant="ghost" tone="dark" className="mt-6" onClick={() => onSubmit(scores)}>
+      <Button variant="ghost" className="mt-6" onClick={() => onSubmit(scores)}>
         Save scores →
       </Button>
     </div>

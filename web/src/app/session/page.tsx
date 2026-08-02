@@ -17,7 +17,7 @@ import {
   ErrorNote,
   Field,
   cx,
-  inputStylesDark,
+  inputStyles,
 } from "@/components/ui";
 import {
   ApiError,
@@ -115,7 +115,7 @@ export default function SessionPage() {
   }
 
   return (
-    <main className="relative min-h-dvh bg-ink">
+    <main className="relative min-h-dvh bg-surface">
       {contentUrl ? (
         <DocumentFrame
           src={contentUrl}
@@ -126,8 +126,8 @@ export default function SessionPage() {
       ) : (
         <div className="flex min-h-dvh items-center px-7">
           <div>
-            <p className="kicker text-text-mute-dark">Standing by</p>
-            <p className="display-2 mt-4 text-text-hi-dark">
+            <p className="kicker text-text-mute">Standing by</p>
+            <p className="display-2 mt-4 text-text-hi">
               {documentError ?? "Loading the workshop…"}
             </p>
             <AccentRule className="mt-8" />
@@ -147,7 +147,7 @@ export default function SessionPage() {
         </button>
       ) : null}
 
-      <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-white/10 bg-ink-2">
+      <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-surface-2">
         {(
           [
             ["polls", "Vote"],
@@ -159,7 +159,7 @@ export default function SessionPage() {
           <button
             key={key}
             onClick={() => setPanel(key)}
-            className="meta flex-1 py-5 uppercase tracking-[0.14em] text-text-mute-dark transition-colors hover:text-text-hi-dark"
+            className="meta flex-1 py-5 uppercase tracking-[0.14em] text-text-mute transition-colors hover:text-text-hi"
           >
             {label}
           </button>
@@ -200,10 +200,10 @@ function PainPointGate({
   const [added, setAdded] = useState(0);
 
   return (
-    <main className="min-h-dvh bg-ink text-text-lo-dark">
+    <main className="min-h-dvh bg-surface text-text-lo">
       <div className="shell flex min-h-dvh max-w-[560px] flex-col justify-center py-[78px]">
-        <p className="kicker text-text-mute-dark">Before we start{name ? `, ${name}` : ""}</p>
-        <h1 className="display-1 mt-6 text-text-hi-dark">
+        <p className="kicker text-text-mute">Before we start{name ? `, ${name}` : ""}</p>
+        <h1 className="display-1 mt-6 text-text-hi">
           What takes too long where you sit?
         </h1>
         <AccentRule className="mt-8" />
@@ -221,8 +221,8 @@ function PainPointGate({
           />
         </div>
 
-        <div className="mt-12 flex flex-wrap items-center gap-6 border-t border-white/10 pt-8">
-          <Button onClick={onContinue} variant={added > 0 ? "primary" : "ghost"} tone="dark">
+        <div className="mt-12 flex flex-wrap items-center gap-6 border-t border-line pt-8">
+          <Button onClick={onContinue} variant={added > 0 ? "primary" : "ghost"}>
             {added > 0 ? "Continue to the workshop →" : "Skip for now →"}
           </Button>
           {added > 0 ? (
@@ -254,15 +254,15 @@ function CaptureSheet({
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-30 flex items-end justify-center bg-ink/80 sm:items-center">
-      <div className="w-full max-w-[520px] border-t border-white/10 bg-ink-2 p-7 sm:border">
+    <div className="fixed inset-0 z-30 flex items-end justify-center bg-scrim sm:items-center">
+      <div className="w-full max-w-[520px] border-t border-line bg-surface-2 p-7 sm:border">
         <div className="flex items-baseline justify-between">
-          <p className="kicker text-text-mute-dark">Add to the backlog</p>
-          <button onClick={onClose} className="meta uppercase text-text-mute-dark hover:text-signal">
+          <p className="kicker text-text-mute">Add to the backlog</p>
+          <button onClick={onClose} className="meta uppercase text-text-mute hover:text-signal">
             Close
           </button>
         </div>
-        <p className="meta mt-2 text-text-mute-dark">
+        <p className="meta mt-2 text-text-mute">
           {count} contribution{count === 1 ? "" : "s"} from you so far
         </p>
         <div className="mt-8">
@@ -307,9 +307,9 @@ function PainPointForm({
 
   return (
     <form onSubmit={submit}>
-      <Field label="What is it?" tone="dark">
+      <Field label="What is it?">
         <textarea
-          className={`${inputStylesDark} min-h-[92px] resize-none`}
+          className={`${inputStyles} min-h-[92px] resize-none`}
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="Month-end close takes nine days and three spreadsheets"
@@ -319,7 +319,7 @@ function PainPointForm({
       </Field>
 
       <fieldset className="mt-8">
-        <legend className="kicker mb-3 text-text-mute-dark">Type</legend>
+        <legend className="kicker mb-3 text-text-mute">Type</legend>
         <div className="flex flex-wrap gap-2">
           {PAIN_POINT_CATEGORIES.map((option) => (
             <button
@@ -332,8 +332,8 @@ function PainPointForm({
                 // Selection reads as white, not red — the one red moment on this
                 // view is the primary action.
                 category === option.value
-                  ? "border-text-hi-dark text-text-hi-dark"
-                  : "border-white/15 text-text-mute-dark hover:border-white/30",
+                  ? "border-text-hi text-text-hi"
+                  : "border-line-strong text-text-mute hover:border-line-strong",
               )}
             >
               {option.label}

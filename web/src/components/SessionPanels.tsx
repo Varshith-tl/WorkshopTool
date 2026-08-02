@@ -16,7 +16,7 @@ import {
   type Poll,
   api,
 } from "@/lib/api";
-import { Button, ErrorNote, Field, Kicker, cx, inputStylesDark } from "@/components/ui";
+import { Button, ErrorNote, Field, Kicker, cx, inputStyles } from "@/components/ui";
 
 export type PanelKey = "polls" | "ask" | "lab" | "score";
 
@@ -43,11 +43,11 @@ export function ParticipantPanel({
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-30 flex items-end justify-center bg-ink/85 sm:items-center">
-      <div className="max-h-[85dvh] w-full max-w-[560px] overflow-y-auto border-t border-white/10 bg-ink-2 p-7 sm:border">
+    <div className="fixed inset-0 z-30 flex items-end justify-center bg-surface/85 sm:items-center">
+      <div className="max-h-[85dvh] w-full max-w-[560px] overflow-y-auto border-t border-line bg-surface-2 p-7 sm:border">
         <div className="flex items-baseline justify-between">
           <Kicker>{titles[panel]}</Kicker>
-          <button onClick={onClose} className="meta uppercase text-text-mute-dark hover:text-signal">
+          <button onClick={onClose} className="meta uppercase text-text-mute hover:text-signal">
             Close
           </button>
         </div>
@@ -94,7 +94,7 @@ function PollsPanel() {
   }
 
   if (polls.length === 0) {
-    return <p className="measure-lede text-text-mute-dark">No polls are open right now.</p>;
+    return <p className="measure-lede text-text-mute">No polls are open right now.</p>;
   }
 
   return (
@@ -104,7 +104,7 @@ function PollsPanel() {
         const revealed = poll.status === "revealed";
         return (
           <div key={poll.id}>
-            <p className="display-3 text-text-hi-dark">{poll.question}</p>
+            <p className="display-3 text-text-hi">{poll.question}</p>
             <div className="mt-4 space-y-2">
               {poll.options.map((option) => {
                 const chosen = voted[poll.id] === option.id;
@@ -117,24 +117,24 @@ function PollsPanel() {
                     className={cx(
                       "block w-full border px-4 py-3 text-left transition-colors disabled:cursor-default",
                       chosen
-                        ? "border-text-hi-dark text-text-hi-dark"
-                        : "border-white/15 text-text-lo-dark hover:border-white/30",
+                        ? "border-text-hi text-text-hi"
+                        : "border-line-strong text-text-lo hover:border-line-strong",
                     )}
                   >
                     <span className="flex items-baseline justify-between gap-4">
                       <span className="text-[15px]">{option.label}</span>
-                      {revealed ? <span className="meta text-text-mute-dark">{share}%</span> : null}
+                      {revealed ? <span className="meta text-text-mute">{share}%</span> : null}
                     </span>
                     {revealed ? (
-                      <span className="mt-2 block h-[2px] bg-white/10">
-                        <span className="block h-full bg-white/40" style={{ width: `${share}%` }} />
+                      <span className="mt-2 block h-[2px] bg-line">
+                        <span className="block h-full bg-line-strong" style={{ width: `${share}%` }} />
                       </span>
                     ) : null}
                   </button>
                 );
               })}
             </div>
-            <p className="meta mt-3 uppercase text-text-mute-dark">
+            <p className="meta mt-3 uppercase text-text-mute">
               {revealed ? "Results" : chosenLabel(voted[poll.id], poll)}
             </p>
           </div>
@@ -182,9 +182,9 @@ function AskPanel({ onDone }: { onDone: () => void }) {
 
   return (
     <form onSubmit={submit}>
-      <Field label="Your question" hint="The facilitator sees it immediately." tone="dark">
+      <Field label="Your question" hint="The facilitator sees it immediately.">
         <textarea
-          className={`${inputStylesDark} min-h-[110px] resize-none`}
+          className={`${inputStyles} min-h-[110px] resize-none`}
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="How would this handle data residency?"
@@ -214,7 +214,7 @@ function LabPanel() {
 
   if (exercises.length === 0) {
     return (
-      <p className="measure-lede text-text-mute-dark">
+      <p className="measure-lede text-text-mute">
         No exercise is running yet. The facilitator will start one.
       </p>
     );
@@ -223,11 +223,11 @@ function LabPanel() {
   return (
     <div className="space-y-8">
       {exercises.map((exercise) => (
-        <div key={exercise.id} className="border-b border-white/10 pb-8 last:border-0">
-          <p className="display-3 text-text-hi-dark">{exercise.title}</p>
-          <p className="measure mt-3 text-[15px] text-text-lo-dark">{exercise.instructions}</p>
+        <div key={exercise.id} className="border-b border-line pb-8 last:border-0">
+          <p className="display-3 text-text-hi">{exercise.title}</p>
+          <p className="measure mt-3 text-[15px] text-text-lo">{exercise.instructions}</p>
           {exercise.suggested_prompt ? (
-            <p className="mt-4 border-l-2 border-white/15 pl-4 font-mono text-[13px] text-text-lo-dark">
+            <p className="mt-4 border-l-2 border-line-strong pl-4 font-mono text-[13px] text-text-lo">
               {exercise.suggested_prompt}
             </p>
           ) : null}
@@ -242,7 +242,7 @@ function LabPanel() {
             </a>
             <button
               onClick={() => setActive(active === exercise.id ? null : exercise.id)}
-              className="meta uppercase text-text-mute-dark hover:text-signal"
+              className="meta uppercase text-text-mute hover:text-signal"
             >
               {active === exercise.id ? "Hide" : "Record what you found"}
             </button>
@@ -277,19 +277,19 @@ function ReflectionForm({ exerciseId }: { exerciseId: string }) {
   }
 
   return (
-    <form onSubmit={submit} className="mt-6 space-y-6 border-t border-white/10 pt-6">
-      <Field label="What you tried" tone="dark">
-        <input className={inputStylesDark} value={tried} onChange={(e) => setTried(e.target.value)} />
+    <form onSubmit={submit} className="mt-6 space-y-6 border-t border-line pt-6">
+      <Field label="What you tried">
+        <input className={inputStyles} value={tried} onChange={(e) => setTried(e.target.value)} />
       </Field>
-      <Field label="What you noticed" tone="dark">
+      <Field label="What you noticed">
         <textarea
-          className={`${inputStylesDark} min-h-[80px] resize-none`}
+          className={`${inputStyles} min-h-[80px] resize-none`}
           value={noticed}
           onChange={(e) => setNoticed(e.target.value)}
         />
       </Field>
-      <Field label="Where it would apply" hint="Optional — this feeds the opportunity backlog." tone="dark">
-        <input className={inputStylesDark} value={applies} onChange={(e) => setApplies(e.target.value)} />
+      <Field label="Where it would apply" hint="Optional — this feeds the opportunity backlog.">
+        <input className={inputStyles} value={applies} onChange={(e) => setApplies(e.target.value)} />
       </Field>
       <Button type="submit" disabled={!tried.trim() || !noticed.trim()}>
         {saved ? "Saved · update →" : "Save →"}
@@ -318,7 +318,7 @@ function ScorePanel() {
 
   if (opportunities.length === 0) {
     return (
-      <p className="measure-lede text-text-mute-dark">
+      <p className="measure-lede text-text-mute">
         Nothing to score yet. Opportunities appear once the room&apos;s contributions have been
         grouped.
       </p>
@@ -343,18 +343,18 @@ function ScorePanel() {
 
   return (
     <div>
-      <p className="meta uppercase text-text-mute-dark">
+      <p className="meta uppercase text-text-mute">
         {index + 1} of {opportunities.length}
       </p>
-      <p className="display-3 mt-3 text-text-hi-dark">{current.title}</p>
+      <p className="display-3 mt-3 text-text-hi">{current.title}</p>
       {current.summary ? (
-        <p className="measure mt-2 text-[15px] text-text-lo-dark">{current.summary}</p>
+        <p className="measure mt-2 text-[15px] text-text-lo">{current.summary}</p>
       ) : null}
 
       <div className="mt-8 space-y-4">
         {DIMENSIONS.map((dimension) => (
           <div key={dimension.value}>
-            <span className="meta uppercase text-text-mute-dark">{dimension.label}</span>
+            <span className="meta uppercase text-text-mute">{dimension.label}</span>
             <div className="mt-2 flex gap-1">
               {[1, 2, 3, 4, 5].map((value) => (
                 <button
@@ -366,8 +366,8 @@ function ScorePanel() {
                   className={cx(
                     "meta h-10 flex-1 border transition-colors",
                     scores[dimension.value] === value
-                      ? "border-text-hi-dark text-text-hi-dark"
-                      : "border-white/15 text-text-mute-dark hover:border-white/30",
+                      ? "border-text-hi text-text-hi"
+                      : "border-line-strong text-text-mute hover:border-line-strong",
                   )}
                 >
                   {value}

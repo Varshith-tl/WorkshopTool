@@ -12,14 +12,25 @@ export function starterDocument(title: string) {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapeHtml(title)}</title>
 <style>
-  :root { --ink:#0A0E16; --ink-line:rgba(255,255,255,.09); --signal:#E00917;
+  /* The host owns the theme and pushes it in as [data-theme] via the SDK. The
+     media query only covers the instant before that message arrives. */
+  :root { --signal:#E00917;
+          --surface:#0A0E16; --line:rgba(255,255,255,.09);
           --hi:#EBEEF3; --lo:#8A96A6; --mute:#5E6A7A; }
+  @media (prefers-color-scheme: light) {
+    :root { --surface:#F2F3F1; --line:rgba(10,14,22,.10);
+            --hi:#11161E; --lo:#525C69; --mute:#8A929C; }
+  }
+  [data-theme="dark"] { --surface:#0A0E16; --line:rgba(255,255,255,.09);
+                        --hi:#EBEEF3; --lo:#8A96A6; --mute:#5E6A7A; }
+  [data-theme="light"] { --surface:#F2F3F1; --line:rgba(10,14,22,.10);
+                         --hi:#11161E; --lo:#525C69; --mute:#8A929C; }
   * { box-sizing:border-box; margin:0; }
-  body { background:var(--ink); color:var(--hi);
+  body { background:var(--surface); color:var(--hi);
          font-family:'IBM Plex Sans',ui-sans-serif,system-ui,sans-serif; line-height:1.65; }
   section { min-height:100vh; display:flex; flex-direction:column; justify-content:center;
             max-width:1180px; margin:0 auto; padding:78px 28px; position:relative; }
-  section + section { border-top:1px solid var(--ink-line); }
+  section + section { border-top:1px solid var(--line); }
   .kicker { font-family:'IBM Plex Mono',ui-monospace,monospace; font-size:11px; font-weight:500;
             text-transform:uppercase; letter-spacing:.22em; color:var(--mute); }
   h1 { font-family:'Space Grotesk',ui-sans-serif,sans-serif; font-weight:600; letter-spacing:-.02em;
@@ -32,7 +43,7 @@ export function starterDocument(title: string) {
            font-weight:600; font-size:clamp(120px,22vw,320px); line-height:.8; letter-spacing:-.04em;
            opacity:.04; user-select:none; pointer-events:none; }
   ul { margin-top:32px; padding:0; list-style:none; max-width:70ch; }
-  li { border-top:1px solid var(--ink-line); padding:18px 0; color:var(--lo); }
+  li { border-top:1px solid var(--line); padding:18px 0; color:var(--lo); }
   li b { color:var(--hi); font-weight:500; }
 </style></head>
 <body>

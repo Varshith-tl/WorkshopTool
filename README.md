@@ -48,15 +48,34 @@ lets AI-authored HTML render on an origin that cannot reach anything.
 admin, no port conflict with a system Postgres (it listens on a Unix socket only).
 Stop it with `--stop`. Production is Cloud SQL; this is for development and CI.
 
+Use **one hostname** for web and API. `NEXT_PUBLIC_API_URL` is `http://127.0.0.1:8000`,
+so browse to <http://127.0.0.1:3000> — mixing `localhost` and `127.0.0.1` makes them
+cross-site and the `SameSite=Lax` participant cookie is withheld.
+
+On WSL the project sits on `/mnt/c` (drvfs), where **file-watch events are unreliable**.
+If an edit does not show up, restart `next dev`; it is not your browser cache.
+
 ## Try the whole loop
 
-1. <http://localhost:3000> — create a workspace, then a workshop.
-2. Open the workshop, **Create placeholder version**, then **Enable** it.
-3. **Take live** — note the six-character join code.
-4. New browser (or private window) → <http://localhost:3000/join> → enter the code.
-5. Add a pain point at the gate, or skip. The floating **+** keeps it available.
-6. Back in Edit mode: contributions appear under *From the room*.
-7. **Open stage** — `←` `→` to move, `F` for full screen, `C` to hide chrome.
+1. <http://127.0.0.1:3000> — create a workspace, then a workshop.
+2. Inside the workshop, the guided setup runs in three steps:
+   **01 Focus** (what the research should cover, plus pasted notes or uploaded files) →
+   **02 Research** (runs the job, comes back as editable fields) →
+   **03 Experience** (**Generate the experience**).
+3. Step 03 puts the preview beside the edit chat, with **Launch workshop**,
+   **Versions** and **Attendee view** above it.
+4. **Launch workshop** → it turns into **Copy attendee link** and shows the join code.
+5. New browser (or private window) → paste that link, or <http://127.0.0.1:3000/join>
+   and type the code.
+6. Add a pain point at the gate, or skip. The bottom bar keeps **+ Add** available
+   alongside Vote / Ask / Lab / Score.
+7. Back in the organizer view: contributions appear under *From the room*.
+8. **Versions** → *Preview* any earlier version, or *Make live* to roll back. Nothing is
+   ever overwritten.
+9. **Open stage** — `←` `→` to move, `F` for full screen, `C` to hide chrome.
+
+The experience content itself is still a placeholder document — the generator agent is
+the agent team's work. Everything around it is real.
 
 ## Checks
 

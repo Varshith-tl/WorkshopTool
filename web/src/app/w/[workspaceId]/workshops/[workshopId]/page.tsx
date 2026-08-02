@@ -87,7 +87,7 @@ export default function WorkshopPage({
   if (!setup || !workshop) {
     return (
       <main className="shell py-[116px]">
-        <p className="meta text-text-mute-light">{error ?? "Loading…"}</p>
+        <p className="meta text-text-mute">{error ?? "Loading…"}</p>
       </main>
     );
   }
@@ -99,16 +99,16 @@ export default function WorkshopPage({
       <header className="shell pt-[78px]">
         <Link
           href={`/w/${workspaceId}`}
-          className="meta uppercase text-text-mute-light hover:text-signal"
+          className="meta uppercase text-text-mute hover:text-signal"
         >
           ← Workspace
         </Link>
         <div className="mt-6 flex flex-wrap items-end justify-between gap-6">
-          <h1 className="display-1 text-text-hi-light">{workshop.title}</h1>
+          <h1 className="display-1 text-text-hi">{workshop.title}</h1>
           <StatusPill status={workshop.status} />
         </div>
 
-        <nav className="mt-12 flex flex-wrap gap-10 border-t border-paper-line pt-6">
+        <nav className="mt-12 flex flex-wrap gap-10 border-t border-line pt-6">
           {STEPS.map((entry, index) => {
             const done = index < reached;
             const current = entry.key === open;
@@ -119,7 +119,7 @@ export default function WorkshopPage({
                 aria-current={current ? "step" : undefined}
                 className={cx(
                   "meta uppercase tracking-[0.18em] transition-colors",
-                  current ? "text-text-hi-light" : "text-text-mute-light hover:text-signal",
+                  current ? "text-text-hi" : "text-text-mute hover:text-signal",
                 )}
               >
                 <span className="mr-2">{String(index + 1).padStart(2, "0")}</span>
@@ -193,9 +193,9 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="border border-paper-line bg-paper-2 p-8 sm:p-10">
-      <p className="meta uppercase text-text-mute-light">{number}</p>
-      <h2 className="display-2 mt-3 text-text-hi-light">{title}</h2>
+    <section className="border border-line bg-surface-2 p-8 sm:p-10">
+      <p className="meta uppercase text-text-mute">{number}</p>
+      <h2 className="display-2 mt-3 text-text-hi">{title}</h2>
       {lede ? <p className="measure-lede mt-4">{lede}</p> : null}
       <div className="mt-10">{children}</div>
     </section>
@@ -239,15 +239,15 @@ function FocusStep({
       </label>
       <textarea
         id="focus"
-        className="w-full border-b border-paper-line bg-transparent py-3 text-[18px] text-text-hi-light outline-none transition-colors placeholder:text-text-mute-light focus:border-signal"
+        className="w-full border-b border-line bg-transparent py-3 text-[18px] text-text-hi outline-none transition-colors placeholder:text-text-mute focus:border-signal"
         rows={3}
         value={focus}
         onChange={(e) => setFocus(e.target.value)}
         placeholder="Where AI could shorten their order-to-cash cycle"
       />
 
-      <div className="mt-10 border-t border-paper-line pt-8">
-        <p className="meta uppercase text-text-mute-light">
+      <div className="mt-10 border-t border-line pt-8">
+        <p className="meta uppercase text-text-mute">
           Material {sources.length > 0 ? `· ${sources.length}` : "· optional"}
         </p>
 
@@ -256,12 +256,12 @@ function FocusStep({
             {sources.map((source) => (
               <li
                 key={source.id}
-                className="flex items-baseline justify-between gap-4 border-b border-paper-line py-3"
+                className="flex items-baseline justify-between gap-4 border-b border-line py-3"
               >
-                <span className="text-[15px] text-text-hi-light">{source.filename}</span>
+                <span className="text-[15px] text-text-hi">{source.filename}</span>
                 <button
                   onClick={() => act(() => api.del(`${base}/sources/${source.id}`))}
-                  className="meta uppercase text-text-mute-light hover:text-signal"
+                  className="meta uppercase text-text-mute hover:text-signal"
                 >
                   Remove
                 </button>
@@ -287,14 +287,14 @@ function FocusStep({
           />
           <button
             onClick={() => fileInput.current?.click()}
-            className="meta uppercase text-text-lo-light hover:text-signal"
+            className="meta uppercase text-text-lo hover:text-signal"
             disabled={busy}
           >
             Upload a file →
           </button>
           <button
             onClick={() => setPasteOpen((v) => !v)}
-            className="meta uppercase text-text-lo-light hover:text-signal"
+            className="meta uppercase text-text-lo hover:text-signal"
           >
             {pasteOpen ? "Cancel" : "Paste text →"}
           </button>
@@ -303,7 +303,7 @@ function FocusStep({
         {pasteOpen ? (
           <div className="mt-6">
             <textarea
-              className="w-full border border-paper-line bg-paper p-4 text-[15px] text-text-hi-light outline-none focus:border-signal"
+              className="w-full border border-line bg-surface p-4 text-[15px] text-text-hi outline-none focus:border-signal"
               rows={6}
               value={paste}
               onChange={(e) => setPaste(e.target.value)}
@@ -374,14 +374,14 @@ function ResearchStep({
       >
         <ul>
           {fields.map((field) => (
-            <li key={field.path} className="border-b border-paper-line py-5">
-              <p className="meta uppercase text-text-mute-light">
+            <li key={field.path} className="border-b border-line py-5">
+              <p className="meta uppercase text-text-mute">
                 {field.path.replace(/_/g, " ")}
                 {field.source === "human" ? (
-                  <span className="ml-3 text-signal-deep">edited</span>
+                  <span className="ml-3 text-signal-ink">edited</span>
                 ) : null}
               </p>
-              <p className="measure mt-2 text-[16px] text-text-hi-light">{field.value}</p>
+              <p className="measure mt-2 text-[16px] text-text-hi">{field.value}</p>
             </li>
           ))}
         </ul>
@@ -404,11 +404,11 @@ function ResearchStep({
       lede="We research the customer against your focus and whatever material you gave us. You review what comes back before anything is built."
     >
       {setup.research_status === "running" ? (
-        <p className="display-3 text-text-hi-light">Researching…</p>
+        <p className="display-3 text-text-hi">Researching…</p>
       ) : (
         <>
           {setup.research_error ? <ErrorNote>{setup.research_error}</ErrorNote> : null}
-          <p className="measure-lede text-text-lo-light">
+          <p className="measure-lede text-text-lo">
             {setup.focus ? `Focus: ${setup.focus}` : "Set a focus in step 01 first."}
           </p>
           <Button
@@ -466,11 +466,11 @@ function Summary({
 
   return (
     <aside className="lg:sticky lg:top-10 lg:self-start">
-      <div className="border border-paper-line bg-paper-2 p-7">
-        <p className="meta uppercase text-text-mute-light">Workshop</p>
-        <p className="display-3 mt-3 text-text-hi-light">{workshop.title}</p>
+      <div className="border border-line bg-surface-2 p-7">
+        <p className="meta uppercase text-text-mute">Workshop</p>
+        <p className="display-3 mt-3 text-text-hi">{workshop.title}</p>
 
-        <dl className="mt-6 space-y-3 border-t border-paper-line pt-6">
+        <dl className="mt-6 space-y-3 border-t border-line pt-6">
           <Row label="Join code" value={workshop.join_code} />
           <Row
             label="Scheduled"
@@ -486,13 +486,13 @@ function Summary({
           <Row label="Versions" value={String(setup.versions)} />
         </dl>
 
-        <ul className="mt-6 space-y-2 border-t border-paper-line pt-6">
+        <ul className="mt-6 space-y-2 border-t border-line pt-6">
           {checks.map((check) => (
             <li key={check.label} className="flex items-baseline gap-3 text-[14px]">
-              <span className={check.done ? "text-telemetry" : "text-text-mute-light"}>
+              <span className={check.done ? "text-telemetry" : "text-text-mute"}>
                 {check.done ? "✓" : "○"}
               </span>
-              <span className={check.done ? "text-text-hi-light" : "text-text-mute-light"}>
+              <span className={check.done ? "text-text-hi" : "text-text-mute"}>
                 {check.label}
               </span>
             </li>
@@ -501,11 +501,11 @@ function Summary({
 
         <div className="mt-8">
           {nextAction ? (
-            <p className="meta text-text-mute-light">Next: {nextAction}</p>
+            <p className="meta text-text-mute">Next: {nextAction}</p>
           ) : (
             <Link
               href={`/w/${workspaceId}/workshops/${workshopId}/run`}
-              className="meta block text-center uppercase text-text-lo-light hover:text-signal"
+              className="meta block text-center uppercase text-text-lo hover:text-signal"
             >
               Open run console →
             </Link>
@@ -516,7 +516,7 @@ function Summary({
       {setup.step === "done" ? (
         <Link
           href={`/w/${workspaceId}/workshops/${workshopId}/stage`}
-          className="meta mt-4 block text-center uppercase text-text-mute-light hover:text-signal"
+          className="meta mt-4 block text-center uppercase text-text-mute hover:text-signal"
         >
           Open stage ↗
         </Link>
@@ -528,8 +528,8 @@ function Summary({
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-4">
-      <dt className="meta uppercase text-text-mute-light">{label}</dt>
-      <dd className="meta text-text-hi-light">{value}</dd>
+      <dt className="meta uppercase text-text-mute">{label}</dt>
+      <dd className="meta text-text-hi">{value}</dd>
     </div>
   );
 }

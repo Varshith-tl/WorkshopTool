@@ -13,12 +13,8 @@ export function cx(...parts: (string | false | null | undefined)[]) {
   return parts.filter(Boolean).join(" ");
 }
 
-export function Kicker({ children, tone = "dark" }: { children: ReactNode; tone?: "dark" | "light" }) {
-  return (
-    <p className={cx("kicker", tone === "dark" ? "text-text-mute-dark" : "text-text-mute-light")}>
-      {children}
-    </p>
-  );
+export function Kicker({ children }: { children: ReactNode }) {
+  return <p className="kicker text-text-mute">{children}</p>;
 }
 
 /** The single red moment on a view. Use once. */
@@ -28,12 +24,10 @@ export function AccentRule({ className }: { className?: string }) {
 
 type ButtonProps = ComponentProps<"button"> & {
   variant?: "primary" | "ghost";
-  tone?: "dark" | "light";
 };
 
 export function Button({
   variant = "primary",
-  tone = "light",
   // HTML defaults <button> to type="submit". Inside a form that means every
   // Button submits it unless told otherwise — default to "button" and let
   // submit buttons opt in explicitly.
@@ -49,9 +43,7 @@ export function Button({
   const styles =
     variant === "primary"
       ? "bg-signal text-white hover:bg-signal-deep"
-      : tone === "dark"
-        ? "border border-white/20 text-text-hi-dark hover:border-signal hover:text-white"
-        : "border border-paper-line text-text-hi-light hover:border-signal hover:text-signal";
+      : "border border-line text-text-hi hover:border-signal hover:text-signal-ink";
 
   return (
     <button type={type} className={cx(base, styles, className)} {...rest}>
@@ -60,24 +52,11 @@ export function Button({
   );
 }
 
-export function LinkButton({
-  href,
-  children,
-  tone = "light",
-}: {
-  href: string;
-  children: ReactNode;
-  tone?: "dark" | "light";
-}) {
+export function LinkButton({ href, children }: { href: string; children: ReactNode }) {
   return (
     <Link
       href={href}
-      className={cx(
-        "meta inline-flex items-center gap-2 px-5 py-3 uppercase tracking-[0.14em] transition-colors duration-150 border",
-        tone === "dark"
-          ? "border-white/20 text-text-hi-dark hover:border-signal hover:text-white"
-          : "border-paper-line text-text-hi-light hover:border-signal hover:text-signal",
-      )}
+      className="meta inline-flex items-center gap-2 border border-line px-5 py-3 uppercase tracking-[0.14em] text-text-hi transition-colors duration-150 hover:border-signal hover:text-signal-ink"
     >
       {children}
     </Link>
@@ -88,42 +67,24 @@ export function Field({
   label,
   hint,
   children,
-  tone = "light",
 }: {
   label: string;
   hint?: string;
   children: ReactNode;
-  tone?: "dark" | "light";
 }) {
   return (
     <label className="block">
-      <span
-        className={cx("kicker block mb-2", tone === "dark" ? "text-text-mute-dark" : "text-text-mute-light")}
-      >
-        {label}
-      </span>
+      <span className="kicker mb-2 block text-text-mute">{label}</span>
       {children}
-      {hint ? (
-        <span
-          className={cx(
-            "meta mt-2 block",
-            tone === "dark" ? "text-text-mute-dark" : "text-text-mute-light",
-          )}
-        >
-          {hint}
-        </span>
-      ) : null}
+      {hint ? <span className="meta mt-2 block text-text-mute">{hint}</span> : null}
     </label>
   );
 }
 
+/** One input treatment. There is no dark variant any more — the token flips. */
 export const inputStyles =
   "w-full bg-transparent border-b px-0 py-3 text-[16px] outline-none transition-colors " +
-  "border-paper-line text-text-hi-light placeholder:text-text-mute-light focus:border-signal";
-
-export const inputStylesDark =
-  "w-full bg-transparent border-b px-0 py-3 text-[16px] outline-none transition-colors " +
-  "border-white/15 text-text-hi-dark placeholder:text-text-mute-dark focus:border-signal";
+  "border-line-strong text-text-hi placeholder:text-text-mute focus:border-signal";
 
 /** Status pill. Telemetry green means live — and nothing else, ever. */
 export function StatusPill({ status }: { status: string }) {
@@ -132,7 +93,7 @@ export function StatusPill({ status }: { status: string }) {
     <span
       className={cx(
         "meta inline-flex items-center gap-2 uppercase",
-        live ? "text-telemetry" : "text-text-mute-light",
+        live ? "text-telemetry" : "text-text-mute",
       )}
     >
       <span
@@ -154,8 +115,8 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="border-t border-paper-line py-20">
-      <p className="display-3 text-text-hi-light">{title}</p>
+    <div className="border-t border-line py-20">
+      <p className="display-3 text-text-hi">{title}</p>
       <p className="measure-lede mt-3">{body}</p>
       {action ? <div className="mt-8">{action}</div> : null}
     </div>
@@ -164,7 +125,7 @@ export function EmptyState({
 
 export function ErrorNote({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="meta mt-4 border-l-2 border-signal pl-3 text-signal-deep">
+    <p role="alert" className="meta mt-4 border-l-2 border-signal pl-3 text-signal-ink">
       {children}
     </p>
   );
