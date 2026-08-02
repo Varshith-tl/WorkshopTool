@@ -17,6 +17,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.db import Base, get_session
 from app.jobs import InlineSessionDispatcher, set_dispatcher
+from app.limits import get_limiter
 from app.main import create_app
 from app.models import Membership, User, Workspace
 
@@ -50,6 +51,19 @@ def session_fixture(engine) -> Iterator[Session]:  # type: ignore[no-untyped-def
     factory = sessionmaker(bind=engine, expire_on_commit=False)
     with factory() as session:
         yield session
+
+
+@pytest.fixture(autouse=True)
+def _fresh_rate_limits():
+    """Every test gets a clean allowance.
+
+    The limiter is process-global, which is right for a server and wrong for a
+    suite: without this, tests spend each other's budget and whichever ones run
+    late fail for reasons that have nothing to do with them.
+    """
+    get_limiter().reset()
+    yield
+    get_limiter().reset()
 
 
 @pytest.fixture(name="client")

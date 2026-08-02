@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.envelope import ok, register_error_handlers
+from app.limits import rate_limit_middleware
 from app.routers import (
     editing,
     foundations,
@@ -25,6 +26,10 @@ def create_app() -> FastAPI:
             "See docs/TECHNICAL-PRD.md."
         ),
     )
+
+    # Outside CORS so a refused request still carries the headers a browser
+    # needs to read the 429 rather than reporting it as a network failure.
+    app.middleware("http")(rate_limit_middleware)
 
     app.add_middleware(
         CORSMiddleware,

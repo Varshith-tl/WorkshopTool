@@ -149,6 +149,50 @@ A validation failure retries the agent **twice**, feeding the specific failure b
 | Participant | Join code + name + work email → signed `__Host-` cookie | Exactly one workshop |
 | Service (`worker`) | Workload identity | Acts within an explicit `workspace_id` from the job payload |
 
+### Reading a list
+
+Every list endpoint is capped. `limit` defaults to 50 and is refused above 200,
+so a client cannot ask for everything and neither can an attacker.
+
+Past the first page, the caller sends `before` and `before_id` — the `created_at`
+and `id` of the oldest row it already holds. A cursor rather than an offset,
+because rows arrive while a facilitator is reading: with an offset a new
+contribution at the top pushes everything down and page two repeats a row from
+page one. Both halves of the cursor are needed — forty people submitting in the
+same second share a timestamp, and the id breaks the tie the same way the
+ordering does.
+
+`data` stays an array. Paging metadata does not go in the envelope; adding a
+fourth key would change the shape of every response in the product to solve a
+problem four endpoints have.
+
+The ranked backlog is the exception: its order is by score, so "the oldest row I
+have" says nothing about where to resume. It caps instead — the ranking is
+computed over at most 200 rows. A workshop with more than that needs the
+clustering agent, not a second page.
+
+### Rate limits
+
+Only writes spend an allowance; reads are never limited, because the participant
+UI polls and throttling that would break the product to no purpose.
+
+| Bucket | Keyed on | Allowance |
+|---|---|---|
+| `join` | client address | 30 **failed** attempts / minute |
+| participant writes | the participant cookie | 120 / minute |
+| staff writes | the staff identity | 120 / minute |
+
+Join charges failures only. Forty people in a meeting room share one office
+address, and charging them for getting the code right would lock the last
+arrivals out of a workshop they travelled to. A correct code is not an attack.
+32^6 is a billion codes, so even this rate leaves a script needing millennia.
+
+Counted in memory, per process. On Cloud Run with N instances the effective
+limit is N times the number above — that is a real ceiling and an honest one. It
+stops a script from one connection, which is the threat that exists today; it is
+not a defence against a distributed one. `RateLimiter` is the seam, the same way
+`Dispatcher` and `EventBus` are.
+
 ### Admission
 
 Whether an attendee can get in is one derived answer, computed server-side from three

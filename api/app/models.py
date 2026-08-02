@@ -29,6 +29,23 @@ def _pk() -> Mapped[uuid.UUID]:
     return mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
 
 
+def _created_at() -> Mapped[datetime]:
+    """When the row was written, to the microsecond.
+
+    Both defaults on purpose. `server_default` covers anything inserted outside
+    the app; the Python default is what ORM inserts actually use, and it is the
+    one that carries microseconds. CURRENT_TIMESTAMP is second-resolution, which
+    makes cursor paging impossible to order — forty contributions in the same
+    second are indistinguishable, and on SQLite the bind and the stored value do
+    not even compare equal.
+    """
+    return mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        server_default=func.now(),
+    )
+
+
 class Workspace(Base):
     __tablename__ = "workspaces"
 
@@ -36,7 +53,7 @@ class Workspace(Base):
     name: Mapped[str] = mapped_column(String(200))
     slug: Mapped[str] = mapped_column(String(200), unique=True)
     status: Mapped[str] = mapped_column(String(32), default="active")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = _created_at()
 
     memberships: Mapped[list["Membership"]] = relationship(
         back_populates="workspace", cascade="all, delete-orphan"
@@ -52,7 +69,7 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(320), unique=True)
     name: Mapped[str] = mapped_column(String(200))
     google_sub: Mapped[str | None] = mapped_column(String(255), unique=True, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = _created_at()
 
 
 class Membership(Base):
@@ -99,7 +116,7 @@ class Workshop(Base):
     access_expires_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = _created_at()
 
     @property
     def scheduled_ends_at(self) -> datetime | None:
@@ -156,7 +173,7 @@ class WorkshopVersion(Base):
     html: Mapped[str] = mapped_column(Text)
     enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     source_job_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = _created_at()
 
 
 class Participant(Base):
@@ -194,7 +211,7 @@ class PainPoint(Base):
     text: Mapped[str] = mapped_column(Text)
     category: Mapped[str] = mapped_column(String(32))
     source: Mapped[str] = mapped_column(String(16))  # pre_gate | floating
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = _created_at()
 
 
 class Job(Base):
@@ -216,7 +233,7 @@ class Job(Base):
     payload: Mapped[dict] = mapped_column(JSON, default=dict)
     result: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = _created_at()
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
@@ -241,7 +258,7 @@ class Event(Base):
     )
     kind: Mapped[str] = mapped_column(String(64), index=True)
     payload: Mapped[dict] = mapped_column(JSON, default=dict)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = _created_at()
 
 
 class Poll(Base):
@@ -258,7 +275,7 @@ class Poll(Base):
     # draft -> open -> revealed. Results stay hidden until revealed so the first
     # answer does not anchor the room.
     status: Mapped[str] = mapped_column(String(16), default="draft")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = _created_at()
 
     options: Mapped[list["PollOption"]] = relationship(
         back_populates="poll", cascade="all, delete-orphan", order_by="PollOption.position"
@@ -292,7 +309,7 @@ class PollVote(Base):
     participant_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("participants.id", ondelete="CASCADE"), index=True
     )
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = _created_at()
 
 
 class Question(Base):
@@ -310,7 +327,7 @@ class Question(Base):
     )
     text: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(16), default="open")  # open|answered|dismissed
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = _created_at()
 
 
 class Exercise(Base):
@@ -336,7 +353,7 @@ class Exercise(Base):
     suggested_prompt: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=False)
     position: Mapped[int] = mapped_column(Integer, default=0)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = _created_at()
 
 
 class ExerciseSubmission(Base):
@@ -358,7 +375,7 @@ class ExerciseSubmission(Base):
     what_i_tried: Mapped[str] = mapped_column(Text)
     what_i_noticed: Mapped[str] = mapped_column(Text)
     where_it_applies: Mapped[str | None] = mapped_column(Text, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = _created_at()
 
 
 class Opportunity(Base):
@@ -375,7 +392,7 @@ class Opportunity(Base):
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Populated by the clustering agent when it exists; null until then.
     cluster_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = _created_at()
 
 
 class Score(Base):
@@ -403,7 +420,7 @@ class Score(Base):
     participant_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("participants.id", ondelete="CASCADE"), nullable=True, index=True
     )
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = _created_at()
 
 
 class Invitation(Base):
@@ -421,7 +438,7 @@ class Invitation(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = _created_at()
 
 
 class Document(Base):
@@ -444,7 +461,7 @@ class Document(Base):
     size_bytes: Mapped[int] = mapped_column(Integer)
     extracted_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     extraction_status: Mapped[str] = mapped_column(String(16), default="pending")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = _created_at()
 
 
 class ResearchRun(Base):
@@ -464,7 +481,7 @@ class ResearchRun(Base):
     inputs: Mapped[dict] = mapped_column(JSON, default=dict)
     output: Mapped[dict] = mapped_column(JSON, default=dict)
     job_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = _created_at()
 
 
 class ResearchField(Base):
@@ -512,7 +529,7 @@ class WorkshopSource(Base):
     source_workshop_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("workshops.id", ondelete="CASCADE"), index=True
     )
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = _created_at()
 
 
 class EditTurn(Base):
@@ -542,4 +559,4 @@ class EditTurn(Base):
     )
     instruction: Mapped[str] = mapped_column(Text)
     created_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = _created_at()

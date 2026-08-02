@@ -16,6 +16,7 @@ from app.models import (
     WorkshopVersion,
     Workspace,
 )
+from app.paging import PageDep
 from app.schemas import (
     AdmissionUpdate,
     PainPointOut,
@@ -86,11 +87,9 @@ def get_workspace_detail(workspace: WorkspaceDep):  # type: ignore[no-untyped-de
 
 
 @router.get("/workspaces/{workspace_id}/workshops")
-def list_workshops(workspace: WorkspaceDep, session: SessionDep):  # type: ignore[no-untyped-def]
+def list_workshops(workspace: WorkspaceDep, session: SessionDep, page: PageDep):  # type: ignore[no-untyped-def]
     workshops = session.scalars(
-        select(Workshop)
-        .where(Workshop.workspace_id == workspace.id)
-        .order_by(Workshop.created_at.desc())
+        page.apply(select(Workshop).where(Workshop.workspace_id == workspace.id), Workshop, session)
     ).all()
     return ok([_workshop_out(session, w) for w in workshops])
 
@@ -197,12 +196,14 @@ def set_schedule(  # type: ignore[no-untyped-def]
 
 
 @router.get("/workspaces/{workspace_id}/workshops/{workshop_id}/pain-points")
-def list_pain_points(workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep):  # type: ignore[no-untyped-def]
+def list_pain_points(  # type: ignore[no-untyped-def]
+    workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep, page: PageDep
+):
     workshop = _resolve_workshop(session, workspace, workshop_id)
     points = session.scalars(
-        select(PainPoint)
-        .where(PainPoint.workshop_id == workshop.id)
-        .order_by(PainPoint.created_at.desc())
+        page.apply(
+            select(PainPoint).where(PainPoint.workshop_id == workshop.id), PainPoint, session
+        )
     ).all()
     return ok([PainPointOut.model_validate(p) for p in points])
 
@@ -213,14 +214,25 @@ versions = APIRouter(prefix="/api/v1/workspaces/{workspace_id}/workshops/{worksh
 
 
 @versions.get("")
-def list_versions(workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep):  # type: ignore[no-untyped-def]
+def list_versions(  # type: ignore[no-untyped-def]
+    workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep, page: PageDep
+):
+    """The most recent versions, oldest first within the page.
+
+    The exception to newest-first, and deliberately so: callers treat this list
+    as a numbered history where the last element is the current version. Paging
+    is still newest-first — you get the latest N — but the page is handed back
+    in ordinal order so `versions[-1]` keeps meaning "the one you are on".
+    """
     workshop = _resolve_workshop(session, workspace, workshop_id)
     rows = session.scalars(
-        select(WorkshopVersion)
-        .where(WorkshopVersion.workshop_id == workshop.id)
-        .order_by(WorkshopVersion.ordinal)
+        page.apply(
+            select(WorkshopVersion).where(WorkshopVersion.workshop_id == workshop.id),
+            WorkshopVersion,
+            session,
+        )
     ).all()
-    return ok([VersionOut.model_validate(v) for v in rows])
+    return ok([VersionOut.model_validate(v) for v in reversed(rows)])
 
 
 @versions.post("", status_code=201)

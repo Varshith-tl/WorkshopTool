@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 from app.auth import CurrentParticipant, SessionDep, WorkspaceDep
 from app.envelope import Conflict, NotFound, ValidationFailed, ok
 from app.models import Poll, PollOption, PollVote, Question
+from app.paging import PageDep
 from app.realtime import get_bus
 from app.routers.workspaces import _resolve_workshop
 from app.schemas import (
@@ -87,12 +88,15 @@ def create_poll(  # type: ignore[no-untyped-def]
 
 
 @facilitator.get("/polls")
-def list_polls(workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep):  # type: ignore[no-untyped-def]
+def list_polls(  # type: ignore[no-untyped-def]
+    workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep, page: PageDep
+):
+    """The most recent polls, oldest first within the page — as the room met them."""
     workshop = _resolve_workshop(session, workspace, workshop_id)
     polls = session.scalars(
-        select(Poll).where(Poll.workshop_id == workshop.id).order_by(Poll.created_at)
+        page.apply(select(Poll).where(Poll.workshop_id == workshop.id), Poll, session)
     ).all()
-    return ok([_poll_payload(p, with_votes=True, session=session) for p in polls])
+    return ok([_poll_payload(p, with_votes=True, session=session) for p in reversed(polls)])
 
 
 def _resolve_poll(session, workspace, workshop_id: uuid.UUID, poll_id: uuid.UUID) -> Poll:  # type: ignore[no-untyped-def]
@@ -233,12 +237,12 @@ def ask_question(  # type: ignore[no-untyped-def]
 
 
 @facilitator.get("/questions")
-def list_questions(workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep):  # type: ignore[no-untyped-def]
+def list_questions(  # type: ignore[no-untyped-def]
+    workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep, page: PageDep
+):
     workshop = _resolve_workshop(session, workspace, workshop_id)
     questions = session.scalars(
-        select(Question)
-        .where(Question.workshop_id == workshop.id)
-        .order_by(Question.created_at.desc())
+        page.apply(select(Question).where(Question.workshop_id == workshop.id), Question, session)
     ).all()
     return ok([QuestionOut.model_validate(q) for q in questions])
 

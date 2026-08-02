@@ -19,6 +19,7 @@ from app.models import (
     Participant,
     Score,
 )
+from app.paging import MAX_LIMIT, PageDep
 from app.realtime import get_bus
 from app.routers.workspaces import _resolve_workshop
 from app.schemas import (
@@ -58,7 +59,9 @@ def create_exercise(  # type: ignore[no-untyped-def]
 
 
 @facilitator.get("/exercises")
-def list_exercises(workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep):  # type: ignore[no-untyped-def]
+def list_exercises(  # type: ignore[no-untyped-def]
+    workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep, page: PageDep
+):
     workshop = _resolve_workshop(session, workspace, workshop_id)
     rows = session.scalars(
         select(Exercise).where(Exercise.workshop_id == workshop.id).order_by(Exercise.position)
@@ -258,15 +261,31 @@ def create_opportunity(  # type: ignore[no-untyped-def]
 
 
 @facilitator.get("/opportunities")
-def list_opportunities(workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep):  # type: ignore[no-untyped-def]
+def list_opportunities(  # type: ignore[no-untyped-def]
+    workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep, page: PageDep
+):
+    """The backlog, best first.
+
+    A ranked list cannot use the time cursor — the order is by score, and the
+    caller's "oldest row I have" says nothing about where to resume. So this one
+    caps rather than pages: the ranking is computed over at most MAX_LIMIT rows
+    and the best `limit` of those are returned.
+
+    A workshop with more than 200 opportunities does not need a second page; it
+    needs the clustering agent to have done its job. If that stops being true,
+    the fix is ranking in SQL, not a cursor.
+    """
     workshop = _resolve_workshop(session, workspace, workshop_id)
     rows = session.scalars(
-        select(Opportunity).where(Opportunity.workshop_id == workshop.id)
+        select(Opportunity)
+        .where(Opportunity.workshop_id == workshop.id)
+        .order_by(Opportunity.created_at.desc())
+        .limit(MAX_LIMIT)
     ).all()
     payloads = [_opportunity_payload(session, o) for o in rows]
     # Unscored opportunities sort last rather than first.
     payloads.sort(key=lambda p: (p["score"] is None, -(p["score"] or 0), p["title"]))
-    return ok(payloads)
+    return ok(payloads[: page.limit])
 
 
 def _resolve_opportunity(session, workspace, workshop_id, opportunity_id) -> Opportunity:  # type: ignore[no-untyped-def]

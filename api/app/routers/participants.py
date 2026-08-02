@@ -10,6 +10,7 @@ from sqlalchemy import select
 from app.auth import CurrentParticipant, SessionDep, issue_participant_cookie
 from app.envelope import Conflict, NotFound, ok
 from app.models import PainPoint, Participant, Workshop, WorkshopVersion
+from app.paging import PageDep
 from app.realtime import get_bus
 from app.schemas import JoinRequest, PainPointCreate, PainPointOut, ParticipantOut
 
@@ -78,11 +79,15 @@ def submit_pain_point(  # type: ignore[no-untyped-def]
 
 
 @router.get("/pain-points/mine")
-def my_pain_points(participant: CurrentParticipant, session: SessionDep):  # type: ignore[no-untyped-def]
+def my_pain_points(  # type: ignore[no-untyped-def]
+    participant: CurrentParticipant, session: SessionDep, page: PageDep
+):
     points = session.scalars(
-        select(PainPoint)
-        .where(PainPoint.participant_id == participant.id)
-        .order_by(PainPoint.created_at.desc())
+        page.apply(
+            select(PainPoint).where(PainPoint.participant_id == participant.id),
+            PainPoint,
+            session,
+        )
     ).all()
     return ok([PainPointOut.model_validate(p) for p in points])
 

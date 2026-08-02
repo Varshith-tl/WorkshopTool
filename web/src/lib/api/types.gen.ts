@@ -152,7 +152,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Versions */
+        /**
+         * List Versions
+         * @description The most recent versions, oldest first within the page.
+         *
+         *     The exception to newest-first, and deliberately so: callers treat this list
+         *     as a numbered history where the last element is the current version. Paging
+         *     is still newest-first — you get the latest N — but the page is handed back
+         *     in ordinal order so `versions[-1]` keeps meaning "the one you are on".
+         */
         get: operations["list_versions_api_v1_workspaces__workspace_id__workshops__workshop_id__versions_get"];
         put?: never;
         /** Create Version */
@@ -404,7 +412,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Polls */
+        /**
+         * List Polls
+         * @description The most recent polls, oldest first within the page — as the room met them.
+         */
         get: operations["list_polls_api_v1_workspaces__workspace_id__workshops__workshop_id__polls_get"];
         put?: never;
         /** Create Poll */
@@ -650,7 +661,19 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Opportunities */
+        /**
+         * List Opportunities
+         * @description The backlog, best first.
+         *
+         *     A ranked list cannot use the time cursor — the order is by score, and the
+         *     caller's "oldest row I have" says nothing about where to resume. So this one
+         *     caps rather than pages: the ranking is computed over at most MAX_LIMIT rows
+         *     and the best `limit` of those are returned.
+         *
+         *     A workshop with more than 200 opportunities does not need a second page; it
+         *     needs the clustering agent to have done its job. If that stops being true,
+         *     the fix is ranking in SQL, not a cursor.
+         */
         get: operations["list_opportunities_api_v1_workspaces__workspace_id__workshops__workshop_id__opportunities_get"];
         put?: never;
         /** Create Opportunity */
@@ -1607,7 +1630,14 @@ export interface operations {
     };
     list_workshops_api_v1_workspaces__workspace_id__workshops_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Rows to return, at most 200. */
+                limit?: number;
+                /** @description Rows older than this — the created_at of your last row. */
+                before?: string | null;
+                /** @description The id of that same row, to break ties on created_at. */
+                before_id?: string | null;
+            };
             header?: never;
             path: {
                 workspace_id: string;
@@ -1809,7 +1839,14 @@ export interface operations {
     };
     list_pain_points_api_v1_workspaces__workspace_id__workshops__workshop_id__pain_points_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Rows to return, at most 200. */
+                limit?: number;
+                /** @description Rows older than this — the created_at of your last row. */
+                before?: string | null;
+                /** @description The id of that same row, to break ties on created_at. */
+                before_id?: string | null;
+            };
             header?: never;
             path: {
                 workshop_id: string;
@@ -1841,7 +1878,14 @@ export interface operations {
     };
     list_versions_api_v1_workspaces__workspace_id__workshops__workshop_id__versions_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Rows to return, at most 200. */
+                limit?: number;
+                /** @description Rows older than this — the created_at of your last row. */
+                before?: string | null;
+                /** @description The id of that same row, to break ties on created_at. */
+                before_id?: string | null;
+            };
             header?: never;
             path: {
                 workshop_id: string;
@@ -2159,7 +2203,14 @@ export interface operations {
     };
     my_pain_points_api_v1_pain_points_mine_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Rows to return, at most 200. */
+                limit?: number;
+                /** @description Rows older than this — the created_at of your last row. */
+                before?: string | null;
+                /** @description The id of that same row, to break ties on created_at. */
+                before_id?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2173,6 +2224,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -2275,7 +2335,14 @@ export interface operations {
     };
     list_polls_api_v1_workspaces__workspace_id__workshops__workshop_id__polls_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Rows to return, at most 200. */
+                limit?: number;
+                /** @description Rows older than this — the created_at of your last row. */
+                before?: string | null;
+                /** @description The id of that same row, to break ties on created_at. */
+                before_id?: string | null;
+            };
             header?: never;
             path: {
                 workshop_id: string;
@@ -2442,7 +2509,14 @@ export interface operations {
     };
     list_questions_api_v1_workspaces__workspace_id__workshops__workshop_id__questions_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Rows to return, at most 200. */
+                limit?: number;
+                /** @description Rows older than this — the created_at of your last row. */
+                before?: string | null;
+                /** @description The id of that same row, to break ties on created_at. */
+                before_id?: string | null;
+            };
             header?: never;
             path: {
                 workshop_id: string;
@@ -2599,7 +2673,14 @@ export interface operations {
     };
     list_exercises_api_v1_workspaces__workspace_id__workshops__workshop_id__exercises_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Rows to return, at most 200. */
+                limit?: number;
+                /** @description Rows older than this — the created_at of your last row. */
+                before?: string | null;
+                /** @description The id of that same row, to break ties on created_at. */
+                before_id?: string | null;
+            };
             header?: never;
             path: {
                 workshop_id: string;
@@ -2798,7 +2879,14 @@ export interface operations {
     };
     list_opportunities_api_v1_workspaces__workspace_id__workshops__workshop_id__opportunities_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Rows to return, at most 200. */
+                limit?: number;
+                /** @description Rows older than this — the created_at of your last row. */
+                before?: string | null;
+                /** @description The id of that same row, to break ties on created_at. */
+                before_id?: string | null;
+            };
             header?: never;
             path: {
                 workshop_id: string;
