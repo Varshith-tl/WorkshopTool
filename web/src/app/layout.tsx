@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans, Space_Grotesk } from "next/font/google";
+import { AppChrome } from "@/components/AppChrome";
 import { GlobalThemeToggle, THEME_SCRIPT } from "@/components/theme";
 import "./globals.css";
 
@@ -45,6 +46,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="min-h-dvh bg-surface text-text-lo antialiased">
+        <AppChrome />
         {children}
         <GlobalThemeToggle />
       </body>

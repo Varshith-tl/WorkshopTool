@@ -8,14 +8,14 @@
  * research — and only then offers the experience.
  *
  * Two rules keep it legible: one section is shown at a time, and the sticky
- * summary always states exactly one next action. It sits on the paper surface
- * because this is preparation; ink is for Stage and Participant modes.
+ * summary always states exactly one next action.
  */
 
 import Link from "next/link";
-import { use, useCallback, useEffect, useRef, useState } from "react";
+import { use, useCallback, useEffect, useState } from "react";
 import { ExperienceStep } from "@/components/ExperienceStep";
-import { Button, ErrorNote, StatusPill, cx } from "@/components/ui";
+import { SourceDropzone, formatSize } from "@/components/SourceDropzone";
+import { Button, ErrorNote, Field, StatusPill, cx, inputStyles } from "@/components/ui";
 import {
   ApiError,
   type ResearchField,
@@ -194,8 +194,10 @@ function Section({
 }) {
   return (
     <section className="border border-line bg-surface-2 p-8 sm:p-10">
-      <p className="meta uppercase text-text-mute">{number}</p>
-      <h2 className="display-2 mt-3 text-text-hi">{title}</h2>
+      <div className="flex items-baseline gap-4">
+        <span className="meta text-text-mute">{number}</span>
+        <h2 className="display-2 text-text-hi">{title}</h2>
+      </div>
       {lede ? <p className="measure-lede mt-4">{lede}</p> : null}
       <div className="mt-10">{children}</div>
     </section>
@@ -224,9 +226,18 @@ function FocusStep({
   const [focus, setFocus] = useState(setup.focus ?? "");
   const [paste, setPaste] = useState("");
   const [pasteOpen, setPasteOpen] = useState(false);
-  const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => setFocus(setup.focus ?? ""), [setup.focus]);
+
+  // Dropping five files should add five. They go up one at a time so that one
+  // rejected file does not take the other four down with it.
+  async function upload(files: File[]) {
+    await act(async () => {
+      for (const file of files) {
+        await uploadWorkshopSource(workspaceId, workshopId, file);
+      }
+    });
+  }
 
   return (
     <Section
@@ -234,76 +245,57 @@ function FocusStep({
       title="What should the research cover?"
       lede="One sentence is enough. Add anything you already have — notes you can paste, or files the customer sent."
     >
-      <label className="sr-only" htmlFor="focus">
-        Research focus
-      </label>
-      <textarea
-        id="focus"
-        className="w-full border-b border-line bg-transparent py-3 text-[18px] text-text-hi outline-none transition-colors placeholder:text-text-mute focus:border-signal"
-        rows={3}
-        value={focus}
-        onChange={(e) => setFocus(e.target.value)}
-        placeholder="Where AI could shorten their order-to-cash cycle"
-      />
+      <Field label="Research focus" hint="One sentence. This is what the research goes looking for.">
+        <textarea
+          id="focus"
+          className={`${inputStyles} min-h-[92px] resize-none`}
+          rows={3}
+          value={focus}
+          onChange={(e) => setFocus(e.target.value)}
+          placeholder="Where AI could shorten their order-to-cash cycle"
+        />
+      </Field>
 
       <div className="mt-10 border-t border-line pt-8">
-        <p className="meta uppercase text-text-mute">
+        <p className="kicker mb-4 text-text-mute">
           Material {sources.length > 0 ? `· ${sources.length}` : "· optional"}
         </p>
 
         {sources.length > 0 ? (
-          <ul className="mt-4">
+          <ul className="mb-6 border-t border-line">
             {sources.map((source) => (
               <li
                 key={source.id}
                 className="flex items-baseline justify-between gap-4 border-b border-line py-3"
               >
                 <span className="text-[15px] text-text-hi">{source.filename}</span>
-                <button
-                  onClick={() => act(() => api.del(`${base}/sources/${source.id}`))}
-                  className="meta uppercase text-text-mute hover:text-signal"
-                >
-                  Remove
-                </button>
+                <span className="flex items-baseline gap-5">
+                  <span className="meta text-text-mute">{formatSize(source.size_bytes)}</span>
+                  <button
+                    onClick={() => act(() => api.del(`${base}/sources/${source.id}`))}
+                    className="meta uppercase text-text-mute hover:text-signal"
+                  >
+                    Remove
+                  </button>
+                </span>
               </li>
             ))}
           </ul>
         ) : null}
 
-        <div className="mt-6 flex flex-wrap gap-6">
-          <input
-            ref={fileInput}
-            type="file"
-            className="hidden"
-            accept=".pdf,.docx,.txt,.md,text/plain,text/markdown,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (!file) return;
-              void act(async () => {
-                await uploadWorkshopSource(workspaceId, workshopId, file);
-                if (fileInput.current) fileInput.current.value = "";
-              });
-            }}
-          />
-          <button
-            onClick={() => fileInput.current?.click()}
-            className="meta uppercase text-text-lo hover:text-signal"
-            disabled={busy}
-          >
-            Upload a file →
-          </button>
-          <button
-            onClick={() => setPasteOpen((v) => !v)}
-            className="meta uppercase text-text-lo hover:text-signal"
-          >
-            {pasteOpen ? "Cancel" : "Paste text →"}
-          </button>
-        </div>
+        <SourceDropzone onFiles={upload} busy={busy} />
+
+        <button
+          onClick={() => setPasteOpen((v) => !v)}
+          className="meta mt-5 uppercase text-text-lo hover:text-signal"
+        >
+          {pasteOpen ? "Cancel" : "Or paste text instead →"}
+        </button>
 
         {pasteOpen ? (
-          <div className="mt-6">
+          <div className="mt-5">
             <textarea
-              className="w-full border border-line bg-surface p-4 text-[15px] text-text-hi outline-none focus:border-signal"
+              className={`${inputStyles} min-h-[150px] resize-none`}
               rows={6}
               value={paste}
               onChange={(e) => setPaste(e.target.value)}

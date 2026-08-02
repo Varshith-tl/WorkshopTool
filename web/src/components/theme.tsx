@@ -126,19 +126,18 @@ export function ThemeToggle({ className }: { className?: string }) {
 }
 
 /**
- * The toggle, mounted globally.
+ * The toggle for screens with no app bar to put it in.
  *
- * Hidden on the two surfaces that are pointed at a room — Stage Mode is on a
- * projector and Participant Mode has a fixed bottom bar the control would sit
- * on top of. The theme still applies there; only the control is absent, because
- * nobody changes the theme mid-presentation and a stray widget on a 3-metre
- * screen is worse than a missing one.
+ * Staff screens get it from AppChrome. The two surfaces pointed at a room —
+ * Stage Mode on a projector, Participant Mode with its fixed bottom bar — get
+ * nothing: the theme still applies, but nobody changes it mid-presentation and
+ * a stray widget on a 3-metre screen is worse than a missing one. That leaves
+ * the entry screens, where it floats.
  */
 export function GlobalThemeToggle() {
   const pathname = usePathname();
-  if (pathname.includes("/stage") || pathname.startsWith("/session")) return null;
+  const entryScreen = pathname.startsWith("/join") || pathname.startsWith("/invite");
+  if (!entryScreen) return null;
 
-  return (
-    <ThemeToggle className="fixed bottom-5 right-5 z-30 bg-surface-2" />
-  );
+  return <ThemeToggle className="fixed bottom-5 right-5 z-30 bg-surface-2" />;
 }

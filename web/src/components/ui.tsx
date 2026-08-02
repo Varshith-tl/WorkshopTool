@@ -81,10 +81,17 @@ export function Field({
   );
 }
 
-/** One input treatment. There is no dark variant any more — the token flips. */
+/**
+ * One input treatment. There is no dark variant any more — the token flips.
+ *
+ * Boxed rather than underlined: an underline reads as a field only once you
+ * have already found it, and these screens are dense enough that the edge of
+ * the target needs to be visible before you aim. Still a hairline, still flat,
+ * still square.
+ */
 export const inputStyles =
-  "w-full bg-transparent border-b px-0 py-3 text-[16px] outline-none transition-colors " +
-  "border-line-strong text-text-hi placeholder:text-text-mute focus:border-signal";
+  "w-full border bg-surface px-4 py-3 text-[16px] outline-none transition-colors " +
+  "border-line text-text-hi placeholder:text-text-mute focus:border-signal";
 
 /** Status pill. Telemetry green means live — and nothing else, ever. */
 export function StatusPill({ status }: { status: string }) {

@@ -24,7 +24,6 @@ function setSystemPrefersDark(dark: boolean) {
 
 /** The inline <head> script, run the way the browser would run it. */
 function runThemeScript() {
-  // eslint-disable-next-line @typescript-eslint/no-implied-eval
   new Function(THEME_SCRIPT)();
 }
 
