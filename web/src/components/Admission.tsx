@@ -113,7 +113,13 @@ export function AdmissionSwitch({
             onClick={() => set(option.value)}
             className={cx(
               "meta py-2.5 uppercase transition-colors disabled:opacity-50",
-              full ? "flex-1 px-2 tracking-[0.06em]" : "px-4 tracking-[0.14em]",
+              // flex-auto, not flex-1: equal thirds give every segment the same
+              // width, so the longest label overflows its own box while the
+              // shortest leaves room spare. Sizing to content and sharing only
+              // what is left over keeps all three inside their borders.
+              full
+                ? "flex-auto whitespace-nowrap px-2 text-[11px] tracking-normal"
+                : "px-4 tracking-[0.14em]",
               workshop.admission === option.value
                 ? "bg-text-hi text-surface"
                 : "text-text-mute hover:text-text-hi",
