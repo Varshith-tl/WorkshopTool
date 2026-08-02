@@ -481,24 +481,30 @@ function Summary({
 
         {/* The schedule is here, not only on step 03, because it is the one
             thing an organizer wants to check or change without walking back
-            through the steps — and it has to be settable before launch. */}
-        <div className="mt-6 border-t border-line pt-6">
-          <div className="flex items-baseline justify-between gap-4">
-            <p className="meta uppercase text-text-mute">When</p>
-            <button
-              onClick={() => setScheduleOpen((v) => !v)}
-              className="meta uppercase text-text-lo hover:text-signal"
-            >
-              {scheduleOpen ? "Close" : workshop.scheduled_at ? "Edit" : "Set"}
-            </button>
-          </div>
-          <p className="mt-2 text-[14px] text-text-hi">{formatWindow(workshop)}</p>
+            through the steps — and it has to be settable before launch.
+
+            It gets its own boxed block rather than another hairline row: an
+            11.5px mono "SET" beneath two metadata rows reads as a label, not
+            a control, and people scanned straight past it. */}
+        <section className="mt-6 border border-line bg-surface p-5">
+          <p className="kicker text-text-mute">Schedule</p>
+          <p className="mt-3 text-[15px] text-text-hi">{formatWindow(workshop)}</p>
           <div className="mt-3">
             <AdmissionState workshop={workshop} />
           </div>
 
+          <Button
+            variant="ghost"
+            className="mt-5 w-full justify-center"
+            onClick={() => setScheduleOpen((v) => !v)}
+          >
+            {/* Short enough not to wrap in the 320px sidebar — a wrapped label
+                orphans the arrow on its own line. */}
+            {scheduleOpen ? "Close" : workshop.scheduled_at ? "Change time →" : "Set a time →"}
+          </Button>
+
           {scheduleOpen ? (
-            <div className="mt-6">
+            <div className="mt-6 border-t border-line pt-6">
               <ScheduleForm
                 layout="stacked"
                 workshop={workshop}
@@ -511,13 +517,12 @@ function Summary({
           ) : null}
 
           {workshop.status === "live" ? (
-            <AdmissionSwitch
-              className="mt-6"
-              workshop={workshop}
-              onChange={onWorkshopChange}
-            />
+            <div className="mt-6 border-t border-line pt-6">
+              <p className="kicker mb-3 text-text-mute">Attendee access</p>
+              <AdmissionSwitch workshop={workshop} onChange={onWorkshopChange} />
+            </div>
           ) : null}
-        </div>
+        </section>
 
         <ul className="mt-6 space-y-2 border-t border-line pt-6">
           {checks.map((check) => (
