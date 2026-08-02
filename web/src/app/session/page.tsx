@@ -30,6 +30,25 @@ import {
 
 type Stage = "gate" | "workshop" | "closed";
 
+/** Per participant, so a shared device does not carry one person's place to the next. */
+const enteredKey = (participantId: string) => `tilicho-entered-${participantId}`;
+
+function hasEntered(participantId: string): boolean {
+  try {
+    return localStorage.getItem(enteredKey(participantId)) === "1";
+  } catch {
+    return false; // private mode: the gate is skippable in one tap anyway
+  }
+}
+
+function rememberEntered(participantId: string): void {
+  try {
+    localStorage.setItem(enteredKey(participantId), "1");
+  } catch {
+    /* nothing to do — worst case they see the gate again */
+  }
+}
+
 export default function SessionPage() {
   const [stage, setStage] = useState<Stage>("gate");
   const [participant, setParticipant] = useState<Participant | null>(null);
@@ -42,7 +61,16 @@ export default function SessionPage() {
   const [mine, setMine] = useState<PainPoint[]>([]);
 
   useEffect(() => {
-    api.get<Participant>("/api/v1/me").then(setParticipant).catch(() => {});
+    api
+      .get<Participant>("/api/v1/me")
+      .then((p) => {
+        setParticipant(p);
+        // Someone who is already through the gate and reloads — a phone waking
+        // up, a dropped connection — belongs back in the workshop, not at the
+        // "before we start" screen they answered ten minutes ago.
+        if (hasEntered(p.id)) setStage("workshop");
+      })
+      .catch(() => {});
     api.get<PainPoint[]>("/api/v1/pain-points/mine").then(setMine).catch(() => {});
   }, []);
 
@@ -130,7 +158,10 @@ export default function SessionPage() {
       <PainPointGate
         name={participant?.name}
         onSubmitted={onSubmitted}
-        onContinue={() => setStage("workshop")}
+        onContinue={() => {
+          if (participant) rememberEntered(participant.id);
+          setStage("workshop");
+        }}
       />
     );
   }
