@@ -299,6 +299,151 @@ describe("the AI lab", () => {
     expect(link.getAttribute("rel")).toContain("noopener");
   });
 
+
+  it("shows the suggested prompt when the facilitator wrote one", async () => {
+    mockRoutes([
+      {
+        match: /session\/exercises/,
+        body: envelope([
+          {
+            id: "e1",
+            title: "Summarise a meeting",
+            instructions: "Paste a transcript.",
+            surface: "gemini",
+            deep_link: "https://gemini.google.com/app",
+            suggested_prompt: "List the decisions and their owners.",
+            is_active: true,
+            created_at: "2026-08-01T00:00:00Z",
+          },
+        ]),
+      },
+    ]);
+
+    render(<ParticipantPanel panel="lab" onClose={vi.fn()} />);
+
+    expect(await screen.findByText(/list the decisions and their owners/i)).toBeInTheDocument();
+  });
+
+  it("names the surface on the button, so nobody opens the wrong product", async () => {
+    mockRoutes([
+      {
+        match: /session\/exercises/,
+        body: envelope([
+          {
+            id: "e1",
+            title: "Ground a claim",
+            instructions: "Upload the report.",
+            surface: "notebooklm",
+            deep_link: "https://notebooklm.google.com/",
+            suggested_prompt: null,
+            is_active: true,
+            created_at: "2026-08-01T00:00:00Z",
+          },
+        ]),
+      },
+    ]);
+
+    render(<ParticipantPanel panel="lab" onClose={vi.fn()} />);
+
+    const link = await screen.findByRole("link", { name: /open notebooklm/i });
+    expect(link).toHaveAttribute("href", "https://notebooklm.google.com/");
+  });
+
+  it("opens Google in a new tab, and without leaking the referrer", async () => {
+    mockRoutes([
+      {
+        match: /session\/exercises/,
+        body: envelope([
+          {
+            id: "e1",
+            title: "Summarise",
+            instructions: "Paste.",
+            surface: "gemini",
+            deep_link: "https://gemini.google.com/app",
+            suggested_prompt: null,
+            is_active: true,
+            created_at: "2026-08-01T00:00:00Z",
+          },
+        ]),
+      },
+    ]);
+
+    render(<ParticipantPanel panel="lab" onClose={vi.fn()} />);
+
+    const link = await screen.findByRole("link", { name: /open gemini/i });
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link.getAttribute("rel")).toMatch(/noreferrer/);
+  });
+
+  it("will not save a reflection missing what you tried or noticed", async () => {
+    mockRoutes([
+      {
+        match: /session\/exercises/,
+        body: envelope([
+          {
+            id: "e1",
+            title: "Summarise",
+            instructions: "Paste.",
+            surface: "gemini",
+            deep_link: "https://gemini.google.com/app",
+            suggested_prompt: null,
+            is_active: true,
+            created_at: "2026-08-01T00:00:00Z",
+          },
+        ]),
+      },
+    ]);
+
+    render(<ParticipantPanel panel="lab" onClose={vi.fn()} />);
+    await userEvent.click(await screen.findByRole("button", { name: /record what you found/i }));
+    await userEvent.type(screen.getByLabelText(/what you tried/i), "Pasted a transcript");
+
+    expect(screen.getByRole("button", { name: /save/i })).toBeDisabled();
+  });
+
+  it("sends the reflection trimmed, with the optional field omitted", async () => {
+    mockRoutes([
+      {
+        match: /session\/exercises\/e1\/reflection/,
+        body: envelope({ id: "r1" }),
+      },
+      {
+        match: /session\/exercises/,
+        body: envelope([
+          {
+            id: "e1",
+            title: "Summarise",
+            instructions: "Paste.",
+            surface: "gemini",
+            deep_link: "https://gemini.google.com/app",
+            suggested_prompt: null,
+            is_active: true,
+            created_at: "2026-08-01T00:00:00Z",
+          },
+        ]),
+      },
+    ]);
+
+    render(<ParticipantPanel panel="lab" onClose={vi.fn()} />);
+    await userEvent.click(await screen.findByRole("button", { name: /record what you found/i }));
+    await userEvent.type(screen.getByLabelText(/what you tried/i), "  Pasted a transcript  ");
+    await userEvent.type(screen.getByLabelText(/what you noticed/i), "  Missed the dates  ");
+    await userEvent.click(screen.getByRole("button", { name: /save/i }));
+
+    await waitFor(() =>
+      expect(
+        vi.mocked(fetch).mock.calls.some((c) => /reflection/.test(String(c[0]))),
+      ).toBe(true),
+    );
+    const call = vi.mocked(fetch).mock.calls.find((c) => /reflection/.test(String(c[0])))!;
+    expect(JSON.parse(String(call[1]?.body))).toEqual({
+      what_i_tried: "Pasted a transcript",
+      what_i_noticed: "Missed the dates",
+      where_it_applies: null,
+    });
+  });
+
+
   it("says so when no exercise is running", async () => {
     mockRoutes([{ match: /session\/exercises/, body: envelope([]) }]);
 
@@ -340,6 +485,77 @@ describe("scoring", () => {
 
     expect(await screen.findByText(/that's all of them/i)).toBeInTheDocument();
   });
+
+
+  it("counts the way through the list, so the end is in sight", async () => {
+    mockRoutes([
+      {
+        match: /session\/opportunities/,
+        body: envelope([
+          { id: "op1", title: "First", summary: null, score: null, score_source: null,
+            created_at: "2026-08-01T00:00:00Z" },
+          { id: "op2", title: "Second", summary: null, score: null, score_source: null,
+            created_at: "2026-08-01T00:00:00Z" },
+        ]),
+      },
+    ]);
+
+    render(<ParticipantPanel panel="score" onClose={vi.fn()} />);
+
+    expect(await screen.findByText("1 of 2")).toBeInTheDocument();
+  });
+
+  it("submits all six dimensions even when only one was touched", async () => {
+    mockRoutes([
+      { match: /opportunities\/op1\/scores/, body: envelope({ ok: true }) },
+      {
+        match: /session\/opportunities/,
+        body: envelope([
+          { id: "op1", title: "Automate invoice matching", summary: null, score: null,
+            score_source: null, created_at: "2026-08-01T00:00:00Z" },
+        ]),
+      },
+    ]);
+
+    render(<ParticipantPanel panel="score" onClose={vi.fn()} />);
+    await screen.findByText("Automate invoice matching");
+    await userEvent.click(screen.getByRole("button", { name: "Risk: 5" }));
+    await userEvent.click(screen.getByRole("button", { name: /finish|next opportunity/i }));
+
+    await waitFor(() =>
+      expect(vi.mocked(fetch).mock.calls.some((c) => /scores/.test(String(c[0])))).toBe(true),
+    );
+    const call = vi.mocked(fetch).mock.calls.find((c) => /scores/.test(String(c[0])))!;
+    const body = JSON.parse(String(call[1]?.body));
+    expect(Object.keys(body.scores)).toHaveLength(6);
+    expect(body.scores.risk).toBe(5);
+    expect(body.scores.business_value).toBe(3);
+  });
+
+  it("says so when the scores did not save, and stays on the same one", async () => {
+    mockRoutes([
+      {
+        match: /opportunities\/op1\/scores/,
+        status: 500,
+        body: { success: false, data: null, error: { code: "x", message: "Could not save" } },
+      },
+      {
+        match: /session\/opportunities/,
+        body: envelope([
+          { id: "op1", title: "Automate invoice matching", summary: null, score: null,
+            score_source: null, created_at: "2026-08-01T00:00:00Z" },
+        ]),
+      },
+    ]);
+
+    render(<ParticipantPanel panel="score" onClose={vi.fn()} />);
+    await screen.findByText("Automate invoice matching");
+    await userEvent.click(screen.getByRole("button", { name: /finish|next opportunity/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/could not save/i);
+    expect(screen.getByText("Automate invoice matching")).toBeInTheDocument();
+  });
+
 
   it("says so when there is nothing to score", async () => {
     mockRoutes([{ match: /session\/opportunities/, body: envelope([]) }]);

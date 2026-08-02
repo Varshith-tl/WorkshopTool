@@ -235,6 +235,7 @@ function PainPointGate({
 
         <div className="mt-12">
           <PainPointForm
+            source="pre_gate"
             onSubmitted={(p) => {
               onSubmitted(p);
               setAdded((n) => n + 1);
@@ -287,7 +288,7 @@ function CaptureSheet({
           {count} contribution{count === 1 ? "" : "s"} from you so far
         </p>
         <div className="mt-8">
-          <PainPointForm onSubmitted={onSubmitted} autoFocus />
+          <PainPointForm source="floating" onSubmitted={onSubmitted} autoFocus />
         </div>
       </div>
     </div>
@@ -297,9 +298,14 @@ function CaptureSheet({
 function PainPointForm({
   onSubmitted,
   autoFocus,
+  // Whether this was said before the room saw any of our content, or during
+  // the session. The backlog reads differently depending on the answer, and
+  // recording everything as "floating" throws that away.
+  source,
 }: {
   onSubmitted: (point: PainPoint) => void;
   autoFocus?: boolean;
+  source: "pre_gate" | "floating";
 }) {
   const [text, setText] = useState("");
   const [category, setCategory] = useState<PainPointCategory>("pain_point");
@@ -315,7 +321,7 @@ function PainPointForm({
       const created = await api.post<PainPoint>("/api/v1/pain-points", {
         text: text.trim(),
         category,
-        source: "floating",
+        source,
       });
       onSubmitted(created);
       setText("");

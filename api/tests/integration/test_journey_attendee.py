@@ -385,3 +385,20 @@ def test_everything_stops_when_the_facilitator_closes_the_room(
         == 409
     )
     assert client.post("/api/v1/questions", json={"text": "late?"}).status_code == 409
+
+
+def test_the_gate_is_recorded_apart_from_what_came_later(client: TestClient, room) -> None:
+    """Said before seeing anything, or after — the backlog reads differently."""
+    _join(client, room)
+
+    before = client.post(
+        "/api/v1/pain-points",
+        json={"text": "Said at the door", "category": "pain_point", "source": "pre_gate"},
+    ).json()["data"]
+    during = client.post(
+        "/api/v1/pain-points",
+        json={"text": "Said mid-session", "category": "pain_point", "source": "floating"},
+    ).json()["data"]
+
+    assert before["source"] == "pre_gate"
+    assert during["source"] == "floating"

@@ -13,8 +13,8 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PollsTab, QuestionsTab } from "./RunPanels";
-import type { Poll, Question } from "@/lib/api";
+import { LabTab, OpportunitiesTab, PollsTab, QuestionsTab } from "./RunPanels";
+import type { Exercise, Opportunity, Poll, Question } from "@/lib/api";
 
 const BASE = "/api/v1/workspaces/ws1/workshops/wk1";
 
@@ -257,5 +257,232 @@ describe("the questions panel", () => {
     // Both readable — a facilitator glancing down needs the whole thread.
     expect(screen.getByText("Still open")).toBeInTheDocument();
     expect(screen.getByText("Already answered")).toBeInTheDocument();
+  });
+});
+
+// --- the AI lab -------------------------------------------------------------
+
+function exercise(overrides: Partial<Exercise> = {}): Exercise {
+  return {
+    id: "e1",
+    title: "Summarise a meeting",
+    instructions: "Paste a transcript into Gemini.",
+    surface: "gemini",
+    deep_link: "https://gemini.google.com/app",
+    suggested_prompt: null,
+    is_active: false,
+    created_at: "2026-08-01T00:00:00Z",
+    ...overrides,
+  } as Exercise;
+}
+
+describe("the facilitator's lab", () => {
+  it("says so when there are no exercises", () => {
+    render(<LabTab base={BASE} exercises={[]} progress={[]} act={makeAct().act} />);
+
+    expect(screen.getByText(/no exercises yet/i)).toBeInTheDocument();
+  });
+
+  it("states on screen that prompts are never proxied", () => {
+    // The promise the lab is built on — it belongs where the facilitator
+    // reads it, not only in the PRD.
+    render(<LabTab base={BASE} exercises={[]} progress={[]} act={makeAct().act} />);
+
+    expect(screen.getByText(/never sends their prompts anywhere/i)).toBeInTheDocument();
+  });
+
+  it("starts an exercise that is not yet running", async () => {
+    render(
+      <LabTab base={BASE} exercises={[exercise({ id: "eA" })]} progress={[]} act={makeAct().act} />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: /start/i }));
+
+    expect(String(vi.mocked(fetch).mock.calls[0][0])).toContain("/exercises/eA/activate");
+  });
+
+  it("stops one that is", async () => {
+    render(
+      <LabTab
+        base={BASE}
+        exercises={[exercise({ id: "eB", is_active: true })]}
+        progress={[]}
+        act={makeAct().act}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: /stop/i }));
+
+    expect(String(vi.mocked(fetch).mock.calls[0][0])).toContain("/exercises/eB/deactivate");
+  });
+
+  it("shows how much of the room has finished", () => {
+    render(
+      <LabTab
+        base={BASE}
+        exercises={[exercise()]}
+        progress={[
+          { exercise_id: "e1", title: "Summarise a meeting", is_active: true, completed: 4, participants: 9 },
+        ]}
+        act={makeAct().act}
+      />,
+    );
+
+    expect(screen.getByText(/4\/9 done/i)).toBeInTheDocument();
+  });
+
+  it("shows no progress figure before anyone has joined", () => {
+    render(<LabTab base={BASE} exercises={[exercise()]} progress={[]} act={makeAct().act} />);
+
+    expect(screen.queryByText(/done/i)).not.toBeInTheDocument();
+  });
+
+  it("will not create an exercise without a title and instructions", async () => {
+    render(<LabTab base={BASE} exercises={[]} progress={[]} act={makeAct().act} />);
+
+    await userEvent.type(screen.getByLabelText(/^title/i), "Summarise");
+
+    expect(screen.getByRole("button", { name: /add exercise/i })).toBeDisabled();
+  });
+
+  it("sends the deep link for the surface the facilitator picked", async () => {
+    render(<LabTab base={BASE} exercises={[]} progress={[]} act={makeAct().act} />);
+    await userEvent.type(screen.getByLabelText(/^title/i), "Summarise");
+    await userEvent.type(screen.getByLabelText(/instructions/i), "Paste a transcript.");
+    await userEvent.click(screen.getByRole("button", { name: /notebooklm/i }));
+
+    await userEvent.click(screen.getByRole("button", { name: /add exercise/i }));
+
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    const body = JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body));
+    expect(body.surface).toBe("notebooklm");
+    expect(body.deep_link).toBe("https://notebooklm.google.com/");
+  });
+
+  it("sends no suggested prompt rather than an empty one", async () => {
+    render(<LabTab base={BASE} exercises={[]} progress={[]} act={makeAct().act} />);
+    await userEvent.type(screen.getByLabelText(/^title/i), "Summarise");
+    await userEvent.type(screen.getByLabelText(/instructions/i), "Paste a transcript.");
+
+    await userEvent.click(screen.getByRole("button", { name: /add exercise/i }));
+
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body)).suggested_prompt).toBeNull();
+  });
+});
+
+// --- opportunities and scoring ---------------------------------------------
+
+function opportunity(overrides: Partial<Opportunity> = {}): Opportunity {
+  return {
+    id: "op1",
+    title: "Automate invoice matching",
+    summary: "Finance raised it twice.",
+    score: null,
+    score_source: null,
+    created_at: "2026-08-01T00:00:00Z",
+    ...overrides,
+  } as Opportunity;
+}
+
+describe("the ranked backlog", () => {
+  it("explains itself when empty rather than looking broken", () => {
+    render(<OpportunitiesTab base={BASE} opportunities={[]} act={makeAct().act} />);
+
+    expect(screen.getByText(/no opportunities yet/i)).toBeInTheDocument();
+  });
+
+  it("numbers the backlog in the order the server ranked it", () => {
+    render(
+      <OpportunitiesTab
+        base={BASE}
+        opportunities={[
+          opportunity({ id: "a", title: "First" }),
+          opportunity({ id: "b", title: "Second" }),
+        ]}
+        act={makeAct().act}
+      />,
+    );
+
+    expect(screen.getByText("01")).toBeInTheDocument();
+    expect(screen.getByText("02")).toBeInTheDocument();
+  });
+
+  it("says unscored rather than showing a zero", () => {
+    // A zero is a score. "Nothing has been scored" is not the same claim.
+    render(<OpportunitiesTab base={BASE} opportunities={[opportunity()]} act={makeAct().act} />);
+
+    expect(screen.getByText(/unscored/i)).toBeInTheDocument();
+    expect(screen.queryByText("0.0")).not.toBeInTheDocument();
+  });
+
+  it("shows where a score came from, so a ranking can be explained", () => {
+    render(
+      <OpportunitiesTab
+        base={BASE}
+        opportunities={[opportunity({ score: 4.2, score_source: "facilitator" })]}
+        act={makeAct().act}
+      />,
+    );
+
+    expect(screen.getByText(/4\.2 · facilitator/i)).toBeInTheDocument();
+  });
+
+  it("asks for all six dimensions when scoring", async () => {
+    render(<OpportunitiesTab base={BASE} opportunities={[opportunity()]} act={makeAct().act} />);
+
+    await userEvent.click(screen.getByRole("button", { name: /^score$/i }));
+
+    for (const label of [
+      "Business value",
+      "Strategic alignment",
+      "Technical feasibility",
+      "Organizational readiness",
+      "Risk",
+      "Expected impact",
+    ]) {
+      expect(screen.getByText(label)).toBeInTheDocument();
+    }
+  });
+
+  it("submits every dimension, not only the ones that were touched", async () => {
+    render(
+      <OpportunitiesTab
+        base={BASE}
+        opportunities={[opportunity({ id: "opZ" })]}
+        act={makeAct().act}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: /^score$/i }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Risk: 5" }));
+    await userEvent.click(screen.getByRole("button", { name: /save score/i }));
+
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    const [url, init] = vi.mocked(fetch).mock.calls[0];
+    expect(String(url)).toContain("/opportunities/opZ/scores");
+    const body = JSON.parse(String(init?.body));
+    expect(Object.keys(body.scores)).toHaveLength(6);
+    expect(body.scores.risk).toBe(5);
+    expect(body.scores.business_value).toBe(3); // untouched keeps the midpoint
+  });
+
+  it("adds an opportunity by hand, with no summary rather than an empty one", async () => {
+    render(<OpportunitiesTab base={BASE} opportunities={[]} act={makeAct().act} />);
+    await userEvent.type(screen.getByLabelText(/title/i), "  Automate quotes  ");
+
+    await userEvent.click(screen.getByRole("button", { name: /add opportunity/i }));
+
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body))).toEqual({
+      title: "Automate quotes",
+      summary: null,
+    });
+  });
+
+  it("will not add one without a title", () => {
+    render(<OpportunitiesTab base={BASE} opportunities={[]} act={makeAct().act} />);
+
+    expect(screen.getByRole("button", { name: /add opportunity/i })).toBeDisabled();
   });
 });
