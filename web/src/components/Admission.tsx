@@ -142,9 +142,14 @@ export function AdmissionState({ workshop }: { workshop: Workshop }) {
 export function ScheduleForm({
   workshop,
   onChange,
+  // `sm:` is a viewport breakpoint, not a container one, so a two-column form
+  // stays two-column inside a 320px sidebar and squashes the date field. The
+  // caller knows how much room it has; this does not.
+  layout = "row",
 }: {
   workshop: Workshop;
   onChange: (updated: Workshop) => void;
+  layout?: "row" | "stacked";
 }) {
   const [startsAt, setStartsAt] = useState(toLocalInput(workshop.scheduled_at));
   const [minutes, setMinutes] = useState(workshop.duration_minutes ?? 180);
@@ -172,7 +177,7 @@ export function ScheduleForm({
 
   return (
     <div>
-      <div className="grid gap-6 sm:grid-cols-2">
+      <div className={cx("grid gap-6", layout === "row" && "sm:grid-cols-2")}>
         <Field label="Starts" hint="Your local time. Attendees see it in theirs.">
           <input
             type="datetime-local"

@@ -14,6 +14,12 @@
 import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
 import { ExperienceStep } from "@/components/ExperienceStep";
+import {
+  AdmissionState,
+  AdmissionSwitch,
+  ScheduleForm,
+  formatWindow,
+} from "@/components/Admission";
 import { SourceDropzone, formatSize } from "@/components/SourceDropzone";
 import { Button, ErrorNote, Field, StatusPill, cx, inputStyles } from "@/components/ui";
 import {
@@ -175,6 +181,7 @@ export default function WorkshopPage({
           busy={busy}
           act={act}
           base={base}
+          onWorkshopChange={setWorkshop}
         />
         )}
       </div>
@@ -428,6 +435,7 @@ function Summary({
   busy,
   act,
   base,
+  onWorkshopChange,
 }: {
   workshop: Workshop;
   setup: Setup;
@@ -437,7 +445,10 @@ function Summary({
   busy: boolean;
   act: (fn: () => Promise<unknown>) => Promise<void>;
   base: string;
+  onWorkshopChange: (updated: Workshop) => void;
 }) {
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+
   const checks = [
     { done: Boolean(setup.focus), label: "Research focus set" },
     {
@@ -465,19 +476,48 @@ function Summary({
 
         <dl className="mt-6 space-y-3 border-t border-line pt-6">
           <Row label="Join code" value={workshop.join_code} />
-          <Row
-            label="Scheduled"
-            value={
-              workshop.scheduled_at
-                ? new Date(workshop.scheduled_at).toLocaleDateString(undefined, {
-                    day: "numeric",
-                    month: "short",
-                  })
-                : "Not set"
-            }
-          />
           <Row label="Versions" value={String(setup.versions)} />
         </dl>
+
+        {/* The schedule is here, not only on step 03, because it is the one
+            thing an organizer wants to check or change without walking back
+            through the steps — and it has to be settable before launch. */}
+        <div className="mt-6 border-t border-line pt-6">
+          <div className="flex items-baseline justify-between gap-4">
+            <p className="meta uppercase text-text-mute">When</p>
+            <button
+              onClick={() => setScheduleOpen((v) => !v)}
+              className="meta uppercase text-text-lo hover:text-signal"
+            >
+              {scheduleOpen ? "Close" : workshop.scheduled_at ? "Edit" : "Set"}
+            </button>
+          </div>
+          <p className="mt-2 text-[14px] text-text-hi">{formatWindow(workshop)}</p>
+          <div className="mt-3">
+            <AdmissionState workshop={workshop} />
+          </div>
+
+          {scheduleOpen ? (
+            <div className="mt-6">
+              <ScheduleForm
+                layout="stacked"
+                workshop={workshop}
+                onChange={(updated) => {
+                  onWorkshopChange(updated);
+                  setScheduleOpen(false);
+                }}
+              />
+            </div>
+          ) : null}
+
+          {workshop.status === "live" ? (
+            <AdmissionSwitch
+              className="mt-6"
+              workshop={workshop}
+              onChange={onWorkshopChange}
+            />
+          ) : null}
+        </div>
 
         <ul className="mt-6 space-y-2 border-t border-line pt-6">
           {checks.map((check) => (

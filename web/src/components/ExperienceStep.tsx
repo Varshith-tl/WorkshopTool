@@ -179,22 +179,21 @@ export function ExperienceStep({
 
       {/* Launching publishes it; admission decides when the door is actually
           open. They are separate because a workshop is usually built days
-          before anyone is meant to walk in. */}
-      {live ? (
-        <div className="mt-6 flex flex-wrap items-center gap-6 border-b border-line pb-6">
-          <AdmissionSwitch workshop={workshop} onChange={onWorkshopChange} />
-          <AdmissionState workshop={workshop} />
-          <span className="meta uppercase text-text-mute">{formatWindow(workshop)}</span>
-          <button
-            onClick={() => setScheduleOpen((v) => !v)}
-            className="meta uppercase text-text-lo hover:text-signal"
-          >
-            {scheduleOpen ? "Done" : workshop.scheduled_at ? "Change time →" : "Set a time →"}
-          </button>
-        </div>
-      ) : null}
+          before anyone is meant to walk in — which is also why the schedule
+          is settable here BEFORE launch, not only after it. */}
+      <div className="mt-6 flex flex-wrap items-center gap-6 border-b border-line pb-6">
+        {live ? <AdmissionSwitch workshop={workshop} onChange={onWorkshopChange} /> : null}
+        <AdmissionState workshop={workshop} />
+        <span className="meta uppercase text-text-mute">{formatWindow(workshop)}</span>
+        <button
+          onClick={() => setScheduleOpen((v) => !v)}
+          className="meta uppercase text-text-lo hover:text-signal"
+        >
+          {scheduleOpen ? "Done" : workshop.scheduled_at ? "Change time →" : "Set a time →"}
+        </button>
+      </div>
 
-      {live && scheduleOpen ? (
+      {scheduleOpen ? (
         <div className="mt-6 border border-line bg-surface-2 p-6">
           <ScheduleForm
             workshop={workshop}
