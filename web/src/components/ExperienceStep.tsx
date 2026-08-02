@@ -3,9 +3,11 @@
 /**
  * Step 03 — the workshop experience.
  *
- * Preview on the left, chat on the right, and three controls above them:
+ * Preview on the left, chat on the right, and the controls above them:
  *
- *   Launch workshop  — makes it reachable by attendees, then becomes Copy link
+ *   Launch workshop  — while it is a draft. Once live this becomes a
+ *                      "Launched" state marker, and Copy attendee link
+ *                      appears beside it as a separate control.
  *   Versions         — every earlier version, and a way back to one
  *   Attendee view    — opens what an attendee actually sees, live
  *
@@ -105,13 +107,16 @@ export function ExperienceStep({
     <div>
       {/* --- the three controls --------------------------------------------- */}
       <div className="flex flex-wrap items-center gap-4 border-b border-line pb-6">
+        {/* Launch does not turn into Copy. A primary action that silently
+            becomes a different action leaves no trace of what happened, and
+            the first question from the live side is "where did Launch go?".
+            Once live there is no primary action left, so nothing is red —
+            the red moment belonged to launching. */}
         {live ? (
-          <button
-            onClick={copyLink}
-            className="meta bg-signal px-5 py-3 uppercase tracking-[0.14em] text-white transition-colors hover:bg-signal-deep"
-          >
-            {copied ? "Link copied ✓" : "Copy attendee link"}
-          </button>
+          <span className="meta inline-flex items-center gap-3 border border-telemetry px-5 py-3 uppercase tracking-[0.14em] text-telemetry">
+            <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-telemetry" />
+            Launched
+          </span>
         ) : (
           <button
             onClick={() => act(() => api.post(`${base}/live`))}
@@ -122,9 +127,18 @@ export function ExperienceStep({
           </button>
         )}
 
+        {live ? (
+          <button
+            onClick={copyLink}
+            className="meta border border-line px-5 py-3 uppercase tracking-[0.14em] text-text-hi transition-colors hover:border-signal hover:text-signal-ink"
+          >
+            {copied ? "Link copied ✓" : "Copy attendee link"}
+          </button>
+        ) : null}
+
         <button
           onClick={() => setVersionsOpen(true)}
-          className="meta border border-line px-5 py-3 uppercase tracking-[0.14em] text-text-hi transition-colors hover:border-signal hover:text-signal"
+          className="meta border border-line px-5 py-3 uppercase tracking-[0.14em] text-text-hi transition-colors hover:border-signal hover:text-signal-ink"
         >
           Versions · {versions.length}
         </button>
@@ -136,7 +150,7 @@ export function ExperienceStep({
           className={cx(
             "meta border px-5 py-3 uppercase tracking-[0.14em] transition-colors",
             live
-              ? "border-line text-text-hi hover:border-signal hover:text-signal"
+              ? "border-line text-text-hi hover:border-signal hover:text-signal-ink"
               : "pointer-events-none border-line text-text-mute opacity-45",
           )}
         >
@@ -144,8 +158,8 @@ export function ExperienceStep({
         </a>
 
         {live ? (
-          <span className="meta uppercase text-telemetry">
-            Live · code {workshop.join_code}
+          <span className="meta uppercase text-text-mute">
+            Code <span className="text-text-hi">{workshop.join_code}</span>
           </span>
         ) : (
           <span className="meta uppercase text-text-mute">
