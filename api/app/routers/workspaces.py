@@ -28,6 +28,7 @@ from app.schemas import (
     WorkspaceOut,
 )
 from app.services.html_validation import HtmlValidationError, check_untrusted_html
+from app.services.versions import publish_if_first
 
 router = APIRouter(prefix="/api/v1")
 
@@ -246,6 +247,8 @@ def create_version(  # type: ignore[no-untyped-def]
         html=html,
     )
     session.add(version)
+    session.flush()
+    publish_if_first(session, version)
     session.commit()
     return ok(VersionOut.model_validate(version), status_code=201)
 

@@ -207,6 +207,18 @@ export function ExperienceStep({
 
       {error ? <ErrorNote>{error}</ErrorNote> : null}
 
+      {/* Launched and open still means nothing if no version is published:
+          the room would join and be told the facilitator has not published
+          anything. The first version publishes itself, so this only shows if
+          someone has since unpublished — but "attendees can join" must never
+          be the only thing on screen when there is nothing for them to see. */}
+      {live && versions.length > 0 && !versions.some((v) => v.enabled_at) ? (
+        <p role="alert" className="meta mt-6 border-l-2 border-signal pl-3 text-signal-ink">
+          No version is published, so attendees who join see an empty room. Open Versions and
+          make one live.
+        </p>
+      ) : null}
+
       {/* --- preview beside the chat ---------------------------------------- */}
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div>

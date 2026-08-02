@@ -35,11 +35,18 @@ def test_creating_a_version_assigns_the_next_ordinal(client: TestClient, worksho
     assert second.json()["data"]["ordinal"] == 2
 
 
-def test_a_new_version_is_not_enabled(client: TestClient, workshop) -> None:
+def test_a_version_after_the_first_is_not_enabled(client: TestClient, workshop) -> None:
+    """The first version publishes itself; everything after it waits.
+
+    An edit made during a live session must not swap the document out from
+    under the room. See tests/integration/test_publishing.py for why the first
+    one is the exception.
+    """
     ws, workspace, headers = workshop
     url = _versions_url(str(workspace.id), ws["id"])
+    client.post(url, json={"html": "<h1>One</h1>", "kind": "primary"}, headers=headers)
 
-    response = client.post(url, json={"html": "<h1>One</h1>", "kind": "primary"}, headers=headers)
+    response = client.post(url, json={"html": "<h1>Two</h1>", "kind": "primary"}, headers=headers)
 
     assert response.json()["data"]["enabled_at"] is None
 

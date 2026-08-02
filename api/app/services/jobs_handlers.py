@@ -20,6 +20,7 @@ from app.agents.base import AgentRunner
 from app.jobs import build_request
 from app.models import EditTurn, Job, ResearchField, ResearchRun, WorkshopVersion
 from app.services.html_validation import HtmlValidationError, check_untrusted_html
+from app.services.versions import publish_if_first
 
 
 def _next_ordinal(session: Session, workshop_id: uuid.UUID) -> int:
@@ -52,7 +53,7 @@ def _store_version(
     )
     session.add(version)
     session.flush()
-    return version
+    return publish_if_first(session, version)
 
 
 def handle_edit(session: Session, job: Job, runner: AgentRunner) -> dict[str, Any]:
