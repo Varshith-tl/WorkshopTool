@@ -94,7 +94,13 @@ function PollsPanel() {
   }
 
   if (polls.length === 0) {
-    return <p className="measure-lede text-text-mute">No polls are open right now.</p>;
+    // "No polls are open" and "we could not ask" are different facts. Showing
+    // the first when the second is true tells the room to stop looking.
+    return error ? (
+      <ErrorNote>{error}</ErrorNote>
+    ) : (
+      <p className="measure-lede text-text-mute">No polls are open right now.</p>
+    );
   }
 
   return (

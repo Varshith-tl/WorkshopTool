@@ -98,6 +98,96 @@ describe("polls", () => {
     expect(await screen.findByText(/you chose operations/i)).toBeInTheDocument();
   });
 
+  it("keeps the counts hidden even if the server sends them while voting is open", async () => {
+    // Defence in depth: the API withholds votes until reveal, but a participant
+    // must not be one API slip away from seeing the room's answers mid-vote.
+    mockRoutes([
+      {
+        match: /session\/polls/,
+        body: envelope([
+          {
+            ...OPEN_POLL,
+            options: [
+              { id: "o1", label: "Finance", votes: 3 },
+              { id: "o2", label: "Operations", votes: 1 },
+            ],
+          },
+        ]),
+      },
+    ]);
+
+    render(<ParticipantPanel panel="polls" onClose={vi.fn()} />);
+
+    expect(await screen.findByText("Where would AI help most?")).toBeInTheDocument();
+    expect(screen.queryByText(/%/)).not.toBeInTheDocument();
+    expect(screen.queryByText("3")).not.toBeInTheDocument();
+  });
+
+  it("shows every open poll, not only the first", async () => {
+    mockRoutes([
+      {
+        match: /session\/polls/,
+        body: envelope([OPEN_POLL, { ...OPEN_POLL, id: "p2", question: "And after that?" }]),
+      },
+    ]);
+
+    render(<ParticipantPanel panel="polls" onClose={vi.fn()} />);
+
+    expect(await screen.findByText("Where would AI help most?")).toBeInTheDocument();
+    expect(screen.getByText("And after that?")).toBeInTheDocument();
+  });
+
+  it("changing your mind moves the confirmation to the new option", async () => {
+    mockRoutes([
+      { match: /session\/polls/, body: envelope([OPEN_POLL]) },
+      { match: /polls\/p1\/vote/, body: envelope({ poll_id: "p1" }) },
+    ]);
+
+    render(<ParticipantPanel panel="polls" onClose={vi.fn()} />);
+    await userEvent.click(await screen.findByRole("button", { name: /Operations/ }));
+    await screen.findByText(/you chose operations/i);
+
+    await userEvent.click(screen.getByRole("button", { name: /Finance/ }));
+
+    expect(await screen.findByText(/you chose finance/i)).toBeInTheDocument();
+  });
+
+  it("says so when the vote did not land, rather than claiming it did", async () => {
+    mockRoutes([
+      { match: /session\/polls/, body: envelope([OPEN_POLL]) },
+      {
+        match: /polls\/p1\/vote/,
+        status: 409,
+        body: { success: false, data: null, error: { code: "poll_closed", message: "Voting closed" } },
+      },
+    ]);
+
+    render(<ParticipantPanel panel="polls" onClose={vi.fn()} />);
+    await userEvent.click(await screen.findByRole("button", { name: /Operations/ }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/voting closed/i);
+    expect(screen.queryByText(/you chose/i)).not.toBeInTheDocument();
+  });
+
+  it("surfaces a failure to load rather than pretending nothing is open", async () => {
+    mockRoutes([
+      {
+        match: /session\/polls/,
+        status: 409,
+        body: {
+          success: false,
+          data: null,
+          error: { code: "workshop_not_open", message: "This workshop is not open right now" },
+        },
+      },
+    ]);
+
+    render(<ParticipantPanel panel="polls" onClose={vi.fn()} />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/not open right now/i);
+    expect(screen.queryByText(/no polls are open/i)).not.toBeInTheDocument();
+  });
+
   it("says so when nothing is open", async () => {
     mockRoutes([{ match: /session\/polls/, body: envelope([]) }]);
 
@@ -116,6 +206,60 @@ describe("asking a question", () => {
     await userEvent.click(screen.getByRole("button", { name: /send/i }));
 
     expect(await screen.findByText(/sent to the facilitator/i)).toBeInTheDocument();
+  });
+
+  it("trims the question before it is sent", async () => {
+    mockRoutes([{ match: /questions/, body: envelope({ id: "q1", status: "open" }) }]);
+
+    render(<ParticipantPanel panel="ask" onClose={vi.fn()} />);
+    await userEvent.type(screen.getByRole("textbox"), "   Data residency?   ");
+    await userEvent.click(screen.getByRole("button", { name: /send/i }));
+
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    const call = vi.mocked(fetch).mock.calls.find((c) => /questions/.test(String(c[0])))!;
+    expect(JSON.parse(String(call[1]?.body))).toEqual({ text: "Data residency?" });
+  });
+
+  it("stays disabled for whitespace alone", async () => {
+    mockRoutes([{ match: /questions/, body: envelope(null) }]);
+
+    render(<ParticipantPanel panel="ask" onClose={vi.fn()} />);
+    await userEvent.type(screen.getByRole("textbox"), "    ");
+
+    expect(screen.getByRole("button", { name: /send/i })).toBeDisabled();
+  });
+
+  it("says so when it did not send, and keeps what was typed", async () => {
+    mockRoutes([
+      {
+        match: /questions/,
+        status: 500,
+        body: { success: false, data: null, error: { code: "oops", message: "Could not send" } },
+      },
+    ]);
+
+    render(<ParticipantPanel panel="ask" onClose={vi.fn()} />);
+    await userEvent.type(screen.getByRole("textbox"), "What about data residency?");
+    await userEvent.click(screen.getByRole("button", { name: /send/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/could not send/i);
+    expect(screen.queryByText(/sent to the facilitator/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox")).toHaveValue("What about data residency?");
+  });
+
+  it("closes itself once the question is away", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    mockRoutes([{ match: /questions/, body: envelope({ id: "q1", status: "open" }) }]);
+    const onClose = vi.fn();
+
+    render(<ParticipantPanel panel="ask" onClose={onClose} />);
+    await userEvent.type(screen.getByRole("textbox"), "Anything?");
+    await userEvent.click(screen.getByRole("button", { name: /send/i }));
+    await screen.findByText(/sent to the facilitator/i);
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(onClose).toHaveBeenCalled();
+    vi.useRealTimers();
   });
 
   it("will not send an empty question", async () => {
