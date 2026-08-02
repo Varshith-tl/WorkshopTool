@@ -234,3 +234,47 @@
     border-color: var(--line);
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Native date and time inputs.
+
+   `color-scheme` on :root is what makes the browser's own calendar and clock
+   popups render dark — it is doing the heavy lifting here and is set with the
+   theme, not repeated per component.
+
+   The picker button is a UA icon that inherits none of our tokens: black on
+   ink in dark mode, i.e. invisible. `currentColor` is not available to it
+   either, so the icon is inverted in dark and dimmed in both, which is the
+   only way to get it to sit at the weight of a mono label.
+   --------------------------------------------------------------------------- */
+input[type="date"],
+input[type="time"] {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  /* Safari ignores width on these and sizes to content unless told otherwise. */
+  min-width: 0;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.45;
+  transition: opacity 150ms ease;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator:hover,
+input[type="time"]::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+}
+
+:root[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator,
+:root[data-theme="dark"] input[type="time"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+}
+
+/* The unfilled portions of a date field read as placeholder, not as content. */
+input[type="date"]::-webkit-datetime-edit-text,
+input[type="time"]::-webkit-datetime-edit-text {
+  color: var(--text-mute);
+  padding-inline: 2px;
+}

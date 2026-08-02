@@ -1,20 +1,13 @@
 /**
  * Who gets in, and when.
  *
- * The timezone round-trip gets its own tests because it is the part that fails
- * silently: a workshop scheduled for 10:00 that opens at 04:30 looks like a
- * working feature right up until someone in another country cannot get in.
+ * The date/time round trip lives in WhenPicker.test.tsx, next to the component
+ * that owns it.
  */
 
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  AdmissionState,
-  AdmissionSwitch,
-  formatWindow,
-  fromLocalInput,
-  toLocalInput,
-} from "@/components/Admission";
+import { AdmissionState, AdmissionSwitch, formatWindow } from "@/components/Admission";
 import type { Workshop } from "@/lib/api";
 
 function workshop(overrides: Partial<Workshop> = {}): Workshop {
@@ -37,38 +30,6 @@ function workshop(overrides: Partial<Workshop> = {}): Workshop {
 }
 
 afterEach(() => vi.restoreAllMocks());
-
-describe("the local-time round trip", () => {
-  it("survives a trip to the input and back", () => {
-    const iso = new Date("2026-09-14T10:00:00Z").toISOString();
-
-    const returned = fromLocalInput(toLocalInput(iso));
-
-    expect(returned).toBe(iso);
-  });
-
-  it("renders an instant as local wall-clock time, not UTC", () => {
-    const iso = "2026-09-14T10:00:00Z";
-    const local = new Date(iso);
-
-    const value = toLocalInput(iso);
-
-    expect(value).toBe(
-      `${local.getFullYear()}-${String(local.getMonth() + 1).padStart(2, "0")}-` +
-        `${String(local.getDate()).padStart(2, "0")}T` +
-        `${String(local.getHours()).padStart(2, "0")}:${String(local.getMinutes()).padStart(2, "0")}`,
-    );
-  });
-
-  it("treats an empty field as no schedule rather than the epoch", () => {
-    expect(toLocalInput(null)).toBe("");
-    expect(fromLocalInput("")).toBeNull();
-  });
-
-  it("returns null for a value the browser could not parse", () => {
-    expect(fromLocalInput("not-a-date")).toBeNull();
-  });
-});
 
 describe("formatWindow", () => {
   it("says so when nothing is scheduled", () => {

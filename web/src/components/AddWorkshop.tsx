@@ -14,19 +14,11 @@
  */
 
 import { useState } from "react";
-import { fromLocalInput } from "@/components/Admission";
+import { WhenPicker, combineLocal } from "@/components/WhenPicker";
 import { Button, ErrorNote, Field, cx, inputStyles } from "@/components/ui";
 import { ApiError, type Workshop, api } from "@/lib/api";
 
 type Origin = "new" | "connected";
-
-const DURATIONS = [
-  { minutes: 60, label: "1 hour" },
-  { minutes: 90, label: "90 min" },
-  { minutes: 180, label: "3 hours" },
-  { minutes: 240, label: "4 hours" },
-  { minutes: 480, label: "Full day" },
-];
 
 export function AddWorkshop({
   workspaceId,
@@ -41,8 +33,7 @@ export function AddWorkshop({
   const [origin, setOrigin] = useState<Origin>("new");
   const [title, setTitle] = useState("");
   const [sources, setSources] = useState<string[]>([]);
-  const [startsAt, setStartsAt] = useState("");
-  const [minutes, setMinutes] = useState(180);
+  const [when, setWhen] = useState({ date: "", time: "10:00", minutes: 180 });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,8 +42,7 @@ export function AddWorkshop({
     setOrigin("new");
     setTitle("");
     setSources([]);
-    setStartsAt("");
-    setMinutes(180);
+    setWhen({ date: "", time: "10:00", minutes: 180 });
     setError(null);
   }
 
@@ -67,8 +57,8 @@ export function AddWorkshop({
         source_workshop_ids: origin === "connected" ? sources : [],
         // Both or neither — a start with no length has no end, so the
         // window could never close.
-        scheduled_at: fromLocalInput(startsAt),
-        duration_minutes: startsAt ? minutes : null,
+        scheduled_at: combineLocal(when.date, when.time),
+        duration_minutes: when.date ? when.minutes : null,
       });
       onCreated(created);
       reset();
@@ -184,32 +174,7 @@ export function AddWorkshop({
           everybody types a placeholder they then forget to correct. */}
       <fieldset className="mt-10">
         <legend className="kicker mb-4 text-text-mute">When · optional</legend>
-        <div className="grid gap-6 sm:grid-cols-2">
-          <Field label="Starts" hint="Your local time. Attendees can only join during the session.">
-            <input
-              type="datetime-local"
-              className={inputStyles}
-              value={startsAt}
-              onChange={(e) => setStartsAt(e.target.value)}
-              aria-label="Start date and time"
-            />
-          </Field>
-          <Field label="Runs for">
-            <select
-              className={inputStyles}
-              value={minutes}
-              onChange={(e) => setMinutes(Number(e.target.value))}
-              aria-label="Duration"
-              disabled={!startsAt}
-            >
-              {DURATIONS.map((d) => (
-                <option key={d.minutes} value={d.minutes}>
-                  {d.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-        </div>
+        <WhenPicker {...when} onChange={setWhen} />
       </fieldset>
 
       <div className="mt-8 flex flex-wrap items-center gap-6">

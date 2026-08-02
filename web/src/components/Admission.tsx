@@ -14,31 +14,9 @@
  */
 
 import { useState } from "react";
-import { Button, ErrorNote, Field, cx, inputStyles } from "@/components/ui";
+import { WhenPicker, combineLocal, splitLocal } from "@/components/WhenPicker";
+import { Button, ErrorNote, cx } from "@/components/ui";
 import { type Admission, type Workshop, api } from "@/lib/api";
-
-const DURATIONS = [
-  { minutes: 60, label: "1 hour" },
-  { minutes: 90, label: "90 min" },
-  { minutes: 180, label: "3 hours" },
-  { minutes: 240, label: "4 hours" },
-  { minutes: 480, label: "Full day" },
-];
-
-/** <input type="datetime-local"> speaks local wall-clock time with no zone. */
-export function toLocalInput(iso: string | null): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-/** Back to an instant. The browser reads the value in the viewer's own zone. */
-export function fromLocalInput(value: string): string | null {
-  if (!value) return null;
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? null : d.toISOString();
-}
 
 export function formatWindow(workshop: Workshop): string {
   if (!workshop.scheduled_at || !workshop.scheduled_ends_at) return "Not scheduled";
@@ -169,8 +147,12 @@ export function ScheduleForm({
   onChange: (updated: Workshop) => void;
   layout?: "row" | "stacked";
 }) {
-  const [startsAt, setStartsAt] = useState(toLocalInput(workshop.scheduled_at));
-  const [minutes, setMinutes] = useState(workshop.duration_minutes ?? 180);
+  const initial = splitLocal(workshop.scheduled_at);
+  const [when, setWhen] = useState({
+    date: initial.date,
+    time: initial.time || "10:00",
+    minutes: workshop.duration_minutes ?? 180,
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const base = `/api/v1/workspaces/${workshop.workspace_id}/workshops/${workshop.id}`;
@@ -181,11 +163,11 @@ export function ScheduleForm({
     try {
       onChange(
         await api.put<Workshop>(`${base}/schedule`, {
-          scheduled_at: clear ? null : fromLocalInput(startsAt),
-          duration_minutes: clear || !startsAt ? null : minutes,
+          scheduled_at: clear ? null : combineLocal(when.date, when.time),
+          duration_minutes: clear || !when.date ? null : when.minutes,
         }),
       );
-      if (clear) setStartsAt("");
+      if (clear) setWhen((w) => ({ ...w, date: "" }));
     } catch {
       setError("Could not save the schedule.");
     } finally {
@@ -195,34 +177,10 @@ export function ScheduleForm({
 
   return (
     <div>
-      <div className={cx("grid gap-6", layout === "row" && "sm:grid-cols-2")}>
-        <Field label="Starts" hint="Your local time. Attendees see it in theirs.">
-          <input
-            type="datetime-local"
-            className={inputStyles}
-            value={startsAt}
-            onChange={(e) => setStartsAt(e.target.value)}
-            aria-label="Start date and time"
-          />
-        </Field>
-        <Field label="Runs for">
-          <select
-            className={inputStyles}
-            value={minutes}
-            onChange={(e) => setMinutes(Number(e.target.value))}
-            aria-label="Duration"
-          >
-            {DURATIONS.map((d) => (
-              <option key={d.minutes} value={d.minutes}>
-                {d.label}
-              </option>
-            ))}
-          </select>
-        </Field>
-      </div>
+      <WhenPicker {...when} onChange={setWhen} layout={layout} />
 
       <div className="mt-6 flex flex-wrap items-center gap-6">
-        <Button variant="ghost" disabled={busy || !startsAt} onClick={() => save()}>
+        <Button variant="ghost" disabled={busy || !when.date} onClick={() => save()}>
           Save schedule →
         </Button>
         {workshop.scheduled_at ? (
