@@ -4,8 +4,9 @@
  * Inside a workshop.
  *
  * This used to open an editor with no sense of what to do first. It now walks
- * three steps — ask one question, take whatever material exists, run the
- * research — and only then offers the experience.
+ * four steps — ask one question, take whatever material exists, run the
+ * research, build the experience — and then, optionally, prepare what the room
+ * will actually do: the polls and the lab exercises.
  *
  * Two rules keep it legible: one section is shown at a time, and the sticky
  * summary always states exactly one next action.
@@ -14,6 +15,7 @@
 import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
 import { ExperienceStep } from "@/components/ExperienceStep";
+import { SessionStep } from "@/components/SessionStep";
 import {
   AdmissionState,
   AdmissionSwitch,
@@ -32,12 +34,15 @@ import {
   uploadWorkshopSource,
 } from "@/lib/api";
 
-type OpenStep = "focus" | "research" | "experience";
+type OpenStep = "focus" | "research" | "experience" | "session";
 
 const STEPS: { key: OpenStep; label: string }[] = [
   { key: "focus", label: "Focus" },
   { key: "research", label: "Research" },
   { key: "experience", label: "Experience" },
+  // Optional, and last on purpose: you can run a workshop with no polls, but
+  // you cannot run one with no experience.
+  { key: "session", label: "Session" },
 ];
 
 export default function WorkshopPage({
@@ -73,21 +78,35 @@ export default function WorkshopPage({
       .catch((e: ApiError) => setError(e.message));
   }, [refresh]);
 
-  const act = useCallback(
+  /** Do the thing, reload, and stay where you are. */
+  const run = useCallback(
     async (fn: () => Promise<unknown>) => {
       setBusy(true);
       setError(null);
       try {
         await fn();
-        const next = await refresh();
-        setOpen(next.step === "done" ? "experience" : next.step);
+        return await refresh();
       } catch (e) {
         setError(e instanceof ApiError ? e.message : "That did not work.");
+        return null;
       } finally {
         setBusy(false);
       }
     },
     [refresh],
+  );
+
+  /**
+   * The same, but follow the setup forward afterwards. Only the steps that
+   * move the workshop along use this — writing a poll in step 04 must not
+   * throw the organizer back to step 03 because `setup.step` says "done".
+   */
+  const act = useCallback(
+    async (fn: () => Promise<unknown>) => {
+      const next = await run(fn);
+      if (next) setOpen(next.step === "done" ? "experience" : next.step);
+    },
+    [run],
   );
 
   if (!setup || !workshop) {
@@ -140,7 +159,9 @@ export default function WorkshopPage({
       <div
         className={cx(
           "shell mt-12 grid gap-12",
-          open === "experience" && setup.has_experience ? "" : "lg:grid-cols-[1fr_320px]",
+          (open === "experience" && setup.has_experience) || open === "session"
+            ? ""
+            : "lg:grid-cols-[1fr_320px]",
         )}
       >
         <div>
@@ -158,6 +179,7 @@ export default function WorkshopPage({
           {open === "research" ? (
             <ResearchStep base={base} setup={setup} busy={busy} act={act} />
           ) : null}
+          {open === "session" ? <SessionStep base={base} busy={busy} act={run} /> : null}
           {open === "experience" ? (
             <ExperienceStep
               base={base}
@@ -171,7 +193,7 @@ export default function WorkshopPage({
           {error ? <ErrorNote>{error}</ErrorNote> : null}
         </div>
 
-        {open === "experience" && setup.has_experience ? null : (
+        {(open === "experience" && setup.has_experience) || open === "session" ? null : (
         <Summary
           workshop={workshop}
           setup={setup}
