@@ -7,8 +7,13 @@ says, ranks it, and leaves with an investment case.
 
 - **Business PRD:** `docs/PRD/Enterprise-AI-Workshop-PRD.pdf`
 - **Technical PRD:** `docs/TECHNICAL-PRD.md` — architecture, data model, build order
+- **Functional spec:** `workshop-platform-test-suite.md` — the behaviour, as ~700 test cases
+- **Spec audit:** `docs/SPEC-AUDIT.md` — every gap found against the spec, and how it was closed
 - **How we work:** `CLAUDE.md` (rules) and `docs/PLAYBOOK.md` (process)
 - **Design system:** `docs/DESIGN.md` — the Tilicho brand, binding
+
+**Picking this up?** Read [Where it stands](#where-it-stands) first — it says what is done,
+what is deliberately a placeholder, and what to be careful of.
 
 ---
 
@@ -248,6 +253,13 @@ npm --prefix web run dev                                    # web           :300
 
 Then open **<http://127.0.0.1:3000>**.
 
+> **Restart both servers before you trust anything.** `--reload` on the API and Fast
+> Refresh on the web only work when the file watcher does, and on `/mnt/c` it often does
+> not. A stale server looks exactly like a broken feature: a whole afternoon went into a
+> "48 failing tests" run that was really one process started before the code it was
+> serving. If a wave of failures all point at recently-added code returning 404 or `null`,
+> suspect the process first.
+
 > **Use one hostname.** `NEXT_PUBLIC_API_URL` points at `127.0.0.1:8000`, so browse to
 > `127.0.0.1:3000` — mixing `localhost` and `127.0.0.1` makes them cross-site and the
 > `SameSite=Lax` participant cookie is silently withheld.
@@ -289,10 +301,10 @@ cache.
 ## Checks
 
 ```bash
-npm --prefix web test          # 192 frontend tests
+npm --prefix web test          # 234 frontend tests
 npm --prefix web run typecheck
-npm --prefix web run lint
-uv run --directory api pytest  # 299 tests; 3 skip without Postgres
+npm --prefix web run lint      # 1 error + 3 warnings are a known baseline
+uv run --directory api pytest  # 391 tests; 3 skip without Postgres
 uv run --directory api ruff check .
 ```
 
@@ -304,6 +316,34 @@ database, because the suite drops every table:
 uv run --directory api python scripts/local_postgres.py   # prints both URLs
 TEST_DATABASE_URL='<the workshop_test URL>' uv run --directory api pytest
 ```
+
+### End to end, in a real browser
+
+The unit suites do not catch everything, and the three defects found on 2026-08-03 are
+the argument for this: a bar chart that drew no bars (correct data, `display:inline`),
+an attendee event stream nothing ever connected to, and every free-text field accepting
+whitespace. None of those fail a unit test. All three failed a browser.
+
+Use **agent-browser**, never Playwright — it is a rule in `CLAUDE.md`, and the CLI ships
+version-matched skills:
+
+```bash
+npm install -g agent-browser && agent-browser install
+agent-browser skills get core --full        # read this before guessing flags
+```
+
+Drive the organiser and each attendee in their own `--session`, so cookies and refs stay
+apart:
+
+```bash
+agent-browser --session org  open http://127.0.0.1:3000
+agent-browser --session att1 open "http://127.0.0.1:3000/join?code=XXXXXX"
+```
+
+Two things that will waste your time otherwise. Buttons below the fold need
+`scrollintoview` before `click`, or the click reports success and nothing happens. And
+`innerText` returns text **after** CSS `text-transform`, so match case-insensitively —
+half this app's labels are uppercased in CSS, not in the markup.
 
 ### A room's worth of load
 
@@ -343,6 +383,24 @@ people in a meeting room share one office address, and charging them for getting
 right would lock the last arrivals out.
 
 ---
+
+## Where it stands
+
+Every gap found against the functional spec has been closed — `docs/SPEC-AUDIT.md` is the
+record, including the reasoning, which is the part worth reading. Both stages run end to
+end today with stub agents.
+
+A few decisions are load-bearing and easy to undo by accident:
+
+| Decision | Why it is that way |
+|---|---|
+| A workshop **names** its live and analysis versions | `enabled_at` marks every version ever published. Inferring "live" from the highest ordinal made revert impossible — it returned 200 and moved nobody. |
+| A version's **kind** decides its stage | So publishing stage two does not drag the room into it, and a late joiner still lands on the workshop. |
+| Priority, importance and the explainer are **derived, not stored** | A stored score outlives the assumption it came from and then contradicts the figure printed next to it. |
+| A theme counts **people, not contributions** | Everything in the economics multiplies by that number. One person repeating themselves is one person with a problem. |
+| Grouping is a **button**, not continuous | Stage two is a chart the room is reading. Re-clustering under them moves the bars and changes the numbers mid-sentence. |
+| Free text is **stripped at the boundary** (`schemas.Text`) | `min_length=1` counts characters, not content. Use `Text`, not `str`, for anything a person types. |
+| Attendee panels reload on a **`revision`** the page bumps from SSE | They used to load once, on open. Add a new panel and thread `revision` through it, or it will be stale the moment the room does anything. |
 
 ## What is not built yet
 
