@@ -19,6 +19,8 @@ import { Button, ErrorNote, cx, inputStyles } from "@/components/ui";
 import {
   ApiError,
   LAB_SURFACES,
+  PAIN_POINT_CATEGORIES,
+  type PainPointCategory,
   type Exercise,
   type Poll,
   type Question,
@@ -26,12 +28,13 @@ import {
   api,
 } from "@/lib/api";
 
-export type RailTab = "questions" | "polls" | "lab";
+export type RailTab = "questions" | "polls" | "lab" | "capture";
 
 export const RAIL_TABS: { key: RailTab; label: string }[] = [
   { key: "questions", label: "Questions" },
   { key: "polls", label: "Polls" },
   { key: "lab", label: "Lab" },
+  { key: "capture", label: "Capture" },
 ];
 
 // --- questions --------------------------------------------------------------
@@ -48,12 +51,15 @@ export function RailQuestions({
   const open = questions.filter((q) => q.status === "open");
   const handled = questions.filter((q) => q.status !== "open");
 
-  if (questions.length === 0) {
-    return <p className="meta text-text-mute">Nothing asked yet.</p>;
-  }
-
   return (
     <div>
+      {/* The organizer putting a question to the room, rather than only
+          triaging the room's — spec 2.1. */}
+      <AskTheRoom base={base} act={act} />
+
+      {questions.length === 0 ? (
+        <p className="meta mt-6 text-text-mute">Nothing asked yet.</p>
+      ) : null}
       {/* Open first, always. Answered ones are history and go underneath. */}
       <ul>
         {open.map((question) => (
@@ -416,6 +422,118 @@ export function StageControl({
         {allowed ? "Hold the room" : "Allow"}
       </button>
 
+      {error ? <ErrorNote>{error}</ErrorNote> : null}
+    </div>
+  );
+}
+
+/** One line, one button. Mid-sentence is not the time for a form. */
+function AskTheRoom({
+  base,
+  act,
+}: {
+  base: string;
+  act: (fn: () => Promise<unknown>) => Promise<unknown>;
+}) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function ask() {
+    setBusy(true);
+    setError(null);
+    try {
+      await act(() => api.post(`${base}/questions`, { text: text.trim() }));
+      setText("");
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "That did not send.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mb-6 border-b border-line pb-6">
+      <textarea
+        className={`${inputStyles} min-h-[64px] resize-none`}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="Put a question to the room"
+        aria-label="Put a question to the room"
+      />
+      <Button className="mt-3" disabled={busy || !text.trim()} onClick={ask}>
+        Ask the room →
+      </Button>
+      {error ? <ErrorNote>{error}</ErrorNote> : null}
+    </div>
+  );
+}
+
+/**
+ * Somebody says it out loud and never types it.
+ *
+ * It goes into the backlog like any other contribution, but with no
+ * participant behind it — so it is grouped and costed, and counts as nobody's
+ * voice. Voices are what every figure in the economics multiplies by.
+ */
+export function RailCapture({
+  base,
+  act,
+}: {
+  base: string;
+  act: (fn: () => Promise<unknown>) => Promise<unknown>;
+}) {
+  const [text, setText] = useState("");
+  const [category, setCategory] = useState<PainPointCategory>("pain_point");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function add() {
+    setBusy(true);
+    setError(null);
+    try {
+      await act(() => api.post(`${base}/pain-points`, { text: text.trim(), category }));
+      setText("");
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "That did not save.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div>
+      <p className="meta mb-4 text-text-mute">
+        For what the room says out loud. It joins the backlog, and counts as nobody&apos;s voice.
+      </p>
+      <textarea
+        className={`${inputStyles} min-h-[80px] resize-none`}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="Month-end close takes nine days"
+        aria-label="What was said"
+      />
+      <div className="mt-3 flex flex-wrap gap-2">
+        {PAIN_POINT_CATEGORIES.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            onClick={() => setCategory(option.value)}
+            aria-pressed={category === option.value}
+            className={cx(
+              "meta border px-3 py-2 uppercase tracking-[0.1em]",
+              category === option.value
+                ? "border-text-hi text-text-hi"
+                : "border-line-strong text-text-mute",
+            )}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+      <Button className="mt-4" disabled={busy || !text.trim()} onClick={add}>
+        Add to the backlog →
+      </Button>
       {error ? <ErrorNote>{error}</ErrorNote> : null}
     </div>
   );

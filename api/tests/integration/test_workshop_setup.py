@@ -14,6 +14,12 @@ import io
 import pytest
 from fastapi.testclient import TestClient
 
+#: A brief with enough in it to research — see services/brief.py.
+BRIEF = (
+    "How AI could shorten their order-to-cash cycle across the depot "
+    "network, for the finance and operations staff who run it."
+)
+
 
 @pytest.fixture(name="ctx")
 def ctx_fixture(client: TestClient, make_workspace):  # type: ignore[no-untyped-def]
@@ -44,7 +50,7 @@ def test_a_new_workshop_starts_at_the_focus_step(client: TestClient, ctx) -> Non
 def test_setting_a_focus_moves_to_the_research_step(client: TestClient, ctx) -> None:
     client.put(
         f"{ctx['base']}/focus",
-        json={"focus": "How AI could shorten their order-to-cash cycle"},
+        json={"focus": BRIEF},
         headers=ctx["headers"],
     )
 
@@ -152,7 +158,7 @@ def test_sources_are_tenant_scoped(client: TestClient, ctx, make_workspace) -> N
 def _ready_to_research(client: TestClient, ctx) -> None:
     client.put(
         f"{ctx['base']}/focus",
-        json={"focus": "Where AI shortens order-to-cash"},
+        json={"focus": BRIEF},
         headers=ctx["headers"],
     )
     client.post(
@@ -219,7 +225,7 @@ def test_generating_the_experience_creates_a_version(client: TestClient, ctx) ->
 
 
 def test_the_experience_cannot_be_generated_before_research(client: TestClient, ctx) -> None:
-    client.put(f"{ctx['base']}/focus", json={"focus": "x"}, headers=ctx["headers"])
+    client.put(f"{ctx['base']}/focus", json={"focus": BRIEF}, headers=ctx["headers"])
 
     response = client.post(f"{ctx['base']}/experience/generate", headers=ctx["headers"])
 
@@ -236,3 +242,47 @@ def test_setup_reports_done_once_an_experience_exists(client: TestClient, ctx) -
 
     assert setup["has_experience"] is True
     assert setup["step"] == "done"
+
+
+# --- the research brief has to be researchable ------------------------------
+
+
+def test_a_one_word_brief_is_refused(client: TestClient, ctx) -> None:
+    """Spec 5 step 2: the brief must be specific enough to research. "AI"
+    dispatches happily and costs a full agent run to discover it was useless."""
+    response = client.put(f"{ctx['base']}/focus", json={"focus": "AI"}, headers=ctx["headers"])
+
+    assert response.status_code == 422
+
+
+def test_a_vague_brief_says_what_is_missing(client: TestClient, ctx) -> None:
+    response = client.put(
+        f"{ctx['base']}/focus", json={"focus": "make it better"}, headers=ctx["headers"]
+    )
+
+    assert response.status_code == 422
+    assert "specific" in str(response.json()).lower()
+
+
+def test_a_real_brief_is_accepted(client: TestClient, ctx) -> None:
+    response = client.put(
+        f"{ctx['base']}/focus",
+        json={
+            "focus": "Order-to-cash in the depot network: where invoice matching "
+            "and customer ETA calls take finance and operations staff the longest."
+        },
+        headers=ctx["headers"],
+    )
+
+    assert response.status_code == 200
+
+
+def test_a_brief_padded_with_repetition_is_still_refused(client: TestClient, ctx) -> None:
+    """Length is not specificity, and a length check alone is trivially beaten."""
+    response = client.put(
+        f"{ctx['base']}/focus",
+        json={"focus": "ai ai ai ai ai ai ai ai ai ai ai ai ai ai ai"},
+        headers=ctx["headers"],
+    )
+
+    assert response.status_code == 422

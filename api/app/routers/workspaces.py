@@ -18,6 +18,7 @@ from app.models import (
 from app.paging import PageDep
 from app.schemas import (
     AdmissionUpdate,
+    FacilitatorPainPoint,
     PainPointOut,
     StageGateUpdate,
     VersionCreate,
@@ -210,6 +211,33 @@ def set_schedule(  # type: ignore[no-untyped-def]
     workshop.duration_minutes = body.duration_minutes
     session.commit()
     return ok(_workshop_out(session, workshop))
+
+
+@router.post("/workspaces/{workspace_id}/workshops/{workshop_id}/pain-points", status_code=201)
+def add_pain_point(  # type: ignore[no-untyped-def]
+    body: FacilitatorPainPoint,
+    workshop_id: uuid.UUID,
+    workspace: WorkspaceDep,
+    session: SessionDep,
+):
+    """Something the room said out loud and nobody typed — spec §2.1.
+
+    Recorded with no participant, which is what keeps it out of the voice
+    count. It belongs in the backlog; it is not a person raising a hand, and
+    every figure in the economics is multiplied by how many did.
+    """
+    workshop = _resolve_workshop(session, workspace, workshop_id)
+    point = PainPoint(
+        workspace_id=workspace.id,
+        workshop_id=workshop.id,
+        participant_id=None,
+        text=body.text,
+        category=body.category,
+        source="facilitator",
+    )
+    session.add(point)
+    session.commit()
+    return ok(PainPointOut.model_validate(point), status_code=201)
 
 
 @router.get("/workspaces/{workspace_id}/workshops/{workshop_id}/pain-points")

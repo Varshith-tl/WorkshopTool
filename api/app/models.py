@@ -238,12 +238,16 @@ class PainPoint(Base):
     workshop_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("workshops.id", ondelete="CASCADE"), index=True
     )
-    participant_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("participants.id", ondelete="CASCADE"), index=True
+    # Null when the facilitator wrote it down on the room's behalf — somebody
+    # said it out loud and never typed it. Such a contribution belongs in the
+    # backlog but is nobody's voice, and voices are what the economics
+    # multiply by.
+    participant_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("participants.id", ondelete="CASCADE"), index=True, nullable=True
     )
     text: Mapped[str] = mapped_column(Text)
     category: Mapped[str] = mapped_column(String(32))
-    source: Mapped[str] = mapped_column(String(16))  # pre_gate | floating
+    source: Mapped[str] = mapped_column(String(16))  # pre_gate | floating | facilitator
     # Which theme this ended up in. Null until the room's contributions are
     # grouped, and re-pointed if they are grouped again.
     opportunity_id: Mapped[uuid.UUID | None] = mapped_column(
@@ -360,8 +364,10 @@ class Question(Base):
     workshop_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("workshops.id", ondelete="CASCADE"), index=True
     )
-    participant_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("participants.id", ondelete="CASCADE"), index=True
+    # Null when the facilitator asked it themselves — putting a question to the
+    # room is a thing they do, and it reads the same to everyone else.
+    participant_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("participants.id", ondelete="CASCADE"), index=True, nullable=True
     )
     text: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(16), default="open")  # open|answered|dismissed

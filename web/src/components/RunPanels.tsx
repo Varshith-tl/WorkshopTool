@@ -232,6 +232,7 @@ export function LabTab({
   const [instructions, setInstructions] = useState("");
   const [surface, setSurface] = useState<(typeof LAB_SURFACES)[number]["value"]>("gemini");
   const [prompt, setPrompt] = useState("");
+  const [editing, setEditing] = useState<string | null>(null);
 
   const create = () =>
     act(async () => {
@@ -290,12 +291,37 @@ export function LabTab({
                       >
                         {exercise.is_active ? "Live · stop" : "Start"}
                       </button>
+                      {/* A typo in a prompt in front of forty people needs a
+                          fix, not a second exercise — spec 6.5. */}
+                      <button
+                        onClick={() =>
+                          setEditing(editing === exercise.id ? null : exercise.id)
+                        }
+                        className="meta uppercase text-text-mute hover:text-signal"
+                      >
+                        {editing === exercise.id ? "Close" : "Edit"}
+                      </button>
                     </div>
                   </div>
-                  <p className="measure mt-3 text-[15px] text-text-lo">
-                    {exercise.instructions}
-                  </p>
-                  <p className="meta mt-3 uppercase text-text-mute">{exercise.surface}</p>
+                  {editing === exercise.id ? (
+                    <ExerciseForm
+                      exercise={exercise}
+                      onCancel={() => setEditing(null)}
+                      onSave={(body) =>
+                        act(async () => {
+                          await api.put(`${base}/exercises/${exercise.id}`, body);
+                          setEditing(null);
+                        })
+                      }
+                    />
+                  ) : (
+                    <>
+                      <p className="measure mt-3 text-[15px] text-text-lo">
+                        {exercise.instructions}
+                      </p>
+                      <p className="meta mt-3 uppercase text-text-mute">{exercise.surface}</p>
+                    </>
+                  )}
                 </li>
               );
             })}
@@ -594,6 +620,100 @@ function Figure({ label, value, good }: { label: string; value: string; good?: b
     <div>
       <dt className="meta uppercase text-text-mute">{label}</dt>
       <dd className={cx("mt-1 text-[15px]", good ? "text-telemetry" : "text-text-hi")}>{value}</dd>
+    </div>
+  );
+}
+
+/**
+ * Correcting an exercise the room already has open.
+ *
+ * The deep link is never typed — it comes from whichever Google surface is
+ * selected. The server refuses anything else, and a form that could send
+ * something else would only ever produce a 422 the facilitator has to read.
+ */
+function ExerciseForm({
+  exercise,
+  onSave,
+  onCancel,
+}: {
+  exercise: Exercise;
+  onSave: (body: Record<string, unknown>) => void;
+  onCancel: () => void;
+}) {
+  const [title, setTitle] = useState(exercise.title);
+  const [instructions, setInstructions] = useState(exercise.instructions);
+  const [surface, setSurface] = useState(exercise.surface);
+  const [prompt, setPrompt] = useState(exercise.suggested_prompt ?? "");
+
+  const chosen = LAB_SURFACES.find((s) => s.value === surface) ?? LAB_SURFACES[0];
+
+  return (
+    <div className="mt-5 border-l-2 border-line pl-5">
+      <Field label="Title">
+        <input
+          className={inputStyles}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+        />
+      </Field>
+      <div className="mt-6">
+        <Field label="Instructions">
+          <textarea
+            className={`${inputStyles} min-h-[90px] resize-none`}
+            value={instructions}
+            onChange={(e) => setInstructions(e.target.value)}
+          />
+        </Field>
+      </div>
+      <fieldset className="mt-6">
+        <legend className="kicker mb-3 text-text-mute">Google surface</legend>
+        <div className="flex flex-wrap gap-2">
+          {LAB_SURFACES.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => setSurface(option.value)}
+              aria-pressed={surface === option.value}
+              className={cx(
+                "meta border px-4 py-2.5 uppercase tracking-[0.1em]",
+                surface === option.value
+                  ? "border-text-hi text-text-hi"
+                  : "border-line-strong text-text-mute",
+              )}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <div className="mt-6">
+        <Field label="Suggested prompt" hint="Optional.">
+          <textarea
+            className={`${inputStyles} min-h-[70px] resize-none`}
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+          />
+        </Field>
+      </div>
+      <div className="mt-6 flex items-center gap-5">
+        <Button
+          disabled={!title.trim() || !instructions.trim()}
+          onClick={() =>
+            onSave({
+              title: title.trim(),
+              instructions: instructions.trim(),
+              surface,
+              deep_link: chosen.host,
+              suggested_prompt: prompt.trim() || null,
+            })
+          }
+        >
+          Save →
+        </Button>
+        <button onClick={onCancel} className="meta uppercase text-text-mute hover:text-signal">
+          Cancel
+        </button>
+      </div>
     </div>
   );
 }

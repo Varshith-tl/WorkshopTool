@@ -187,7 +187,7 @@ def handle_cluster(session: Session, job: Job, runner: AgentRunner) -> dict[str,
                 id=str(p.id),
                 text=p.text,
                 category=p.category,
-                participant_id=str(p.participant_id),
+                participant_id=str(p.participant_id) if p.participant_id else None,
             )
             for p in points
         ]

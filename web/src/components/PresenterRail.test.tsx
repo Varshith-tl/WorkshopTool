@@ -9,7 +9,13 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { RailLab, RailPolls, RailQuestions, StageControl } from "./PresenterRail";
+import {
+  RailCapture,
+  RailLab,
+  RailPolls,
+  RailQuestions,
+  StageControl,
+} from "./PresenterRail";
 import type { Exercise, Poll, Question, Workshop } from "@/lib/api";
 
 const BASE = "/api/v1/workspaces/ws1/workshops/wk1";
@@ -363,5 +369,55 @@ describe("moving the room to the analysis", () => {
     await userEvent.click(screen.getByRole("button", { name: /allow/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/opportunities website/i);
+  });
+});
+
+describe("the organizer's own voice", () => {
+  it("writes down something the room said out loud", async () => {
+    respond([{ id: "pp1" }]);
+    render(<RailCapture base={BASE} act={makeAct()} />);
+
+    await userEvent.type(
+      screen.getByRole("textbox"),
+      "Month-end close takes nine days",
+    );
+    await userEvent.click(screen.getByRole("button", { name: /add to the backlog/i }));
+
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    const call = vi.mocked(fetch).mock.calls[0];
+    expect(String(call[0])).toContain("/pain-points");
+    expect(JSON.parse(String(call[1]?.body))).toEqual({
+      text: "Month-end close takes nine days",
+      category: "pain_point",
+    });
+  });
+
+  it("clears itself so the next one starts empty", async () => {
+    respond([{ id: "pp1" }]);
+    render(<RailCapture base={BASE} act={makeAct()} />);
+
+    await userEvent.type(screen.getByRole("textbox"), "Something");
+    await userEvent.click(screen.getByRole("button", { name: /add to the backlog/i }));
+
+    await waitFor(() => expect(screen.getByRole("textbox")).toHaveValue(""));
+  });
+
+  it("will not send an empty note", () => {
+    render(<RailCapture base={BASE} act={makeAct()} />);
+
+    expect(screen.getByRole("button", { name: /add to the backlog/i })).toBeDisabled();
+  });
+
+  it("puts a question of its own to the room", async () => {
+    respond([{ id: "q9" }]);
+    render(<RailQuestions base={BASE} questions={[]} act={makeAct()} />);
+
+    await userEvent.type(screen.getByRole("textbox"), "Who owns invoice matching?");
+    await userEvent.click(screen.getByRole("button", { name: /ask the room/i }));
+
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    const call = vi.mocked(fetch).mock.calls[0];
+    expect(String(call[0])).toContain("/questions");
+    expect(JSON.parse(String(call[1]?.body))).toEqual({ text: "Who owns invoice matching?" });
   });
 });

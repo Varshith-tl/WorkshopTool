@@ -14,6 +14,12 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
+#: A brief the research agent has somewhere to start from — see services/brief.py.
+BRIEF = (
+    "Order to cash across the depot network: where invoice matching and "
+    "customer ETA calls cost finance and operations staff the most time."
+)
+
 
 def _at(**delta: float) -> str:
     return (datetime.now(UTC) + timedelta(**delta)).isoformat()
@@ -63,7 +69,7 @@ class TestTheOrganizerJourney:
 
         client.put(
             f"{base}/focus",
-            json={"focus": "Where AI shortens their order-to-cash cycle"},
+            json={"focus": BRIEF},
             headers=org["headers"],
         )
         client.post(
@@ -244,7 +250,7 @@ def _new_workshop(client: TestClient, org, **body) -> str:  # type: ignore[no-un
 
 def _ready_for_research(client: TestClient, org) -> str:  # type: ignore[no-untyped-def]
     base = _new_workshop(client, org)
-    client.put(f"{base}/focus", json={"focus": "Order to cash"}, headers=org["headers"])
+    client.put(f"{base}/focus", json={"focus": BRIEF}, headers=org["headers"])
     return base
 
 
@@ -283,3 +289,80 @@ def _opportunity(client: TestClient, org, base: str, title: str) -> dict:  # typ
         json={"title": title, "summary": "From the room."},
         headers=org["headers"],
     ).json()["data"]
+
+
+# --- the organizer's own voice ----------------------------------------------
+
+
+@pytest.fixture(name="room")
+def room_fixture(client: TestClient, org):  # type: ignore[no-untyped-def]
+    """A workshop with a base path, for the tests that are not the journey."""
+    org["base"] = _new_workshop(client, org)
+    return org
+
+
+def test_the_organizer_can_add_something_the_room_said_out_loud(
+    client: TestClient, room
+) -> None:
+    """Spec 2.1 grants the organizer both. Somebody says it from the floor
+    without typing it, and it belongs in the backlog like anything else."""
+    response = client.post(
+        f"{room['base']}/pain-points",
+        json={"text": "Month-end close takes nine days", "category": "manual_process"},
+        headers=room["headers"],
+    )
+
+    assert response.status_code == 201
+    assert response.json()["data"]["source"] == "facilitator"
+
+
+def test_what_the_organizer_adds_does_not_count_as_a_voice(
+    client: TestClient, room
+) -> None:
+    """Every figure in the economics is multiplied by the number of people who
+    raised it. The facilitator is not one of them."""
+    client.post(
+        f"{room['base']}/pain-points",
+        json={"text": "Month-end close takes nine days", "category": "manual_process"},
+        headers=room["headers"],
+    )
+    client.post(
+        f"{room['base']}/pain-points",
+        json={"text": "Month-end close is nine days of spreadsheets", "category": "pain_point"},
+        headers=room["headers"],
+    )
+
+    client.post(f"{room['base']}/cluster", headers=room["headers"])
+
+    themes = client.get(f"{room['base']}/opportunities", headers=room["headers"]).json()["data"]
+    assert sum(t["contribution_count"] for t in themes) == 2
+    assert all(t["voices"] == 0 for t in themes), "nobody in the room raised it"
+
+
+def test_the_organizer_can_ask_a_question_too(client: TestClient, room) -> None:
+    response = client.post(
+        f"{room['base']}/questions",
+        json={"text": "Does anyone here own the invoice matching process?"},
+        headers=room["headers"],
+    )
+
+    assert response.status_code == 201
+    seen = client.get(f"{room['base']}/questions", headers=room["headers"]).json()["data"]
+    assert [q["text"] for q in seen] == ["Does anyone here own the invoice matching process?"]
+
+
+def test_a_question_the_organizer_asks_reaches_the_room(client: TestClient, room) -> None:
+    client.post(f"{room['base']}/live", headers=room["headers"])
+    client.post(
+        f"{room['base']}/questions",
+        json={"text": "Who owns invoice matching?"},
+        headers=room["headers"],
+    )
+    client.post(
+        "/api/v1/join",
+        json={"join_code": room["workshop"]["join_code"], "name": "Dana", "email": "d@a.com"},
+    )
+
+    seen = client.get("/api/v1/session/questions").json()["data"]
+
+    assert [q["text"] for q in seen] == ["Who owns invoice matching?"]

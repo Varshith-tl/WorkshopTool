@@ -23,6 +23,7 @@ import { DocumentFrame, type HostMessage } from "@/components/DocumentFrame";
 import { FullscreenButton } from "@/components/Fullscreen";
 import {
   RAIL_TABS,
+  RailCapture,
   RailLab,
   RailPolls,
   RailQuestions,
@@ -37,7 +38,6 @@ import {
   type Poll,
   type Question,
   type Workshop,
-  type WorkshopVersion,
   api,
   subscribeToEvents,
 } from "@/lib/api";
@@ -164,12 +164,6 @@ export default function PresenterPage({
             >
               {openQuestions} open question{openQuestions === 1 ? "" : "s"}
             </span>
-            {/* The whole page, not the document pane. Filling only the pane
-                puts this header — and the way back out — outside the
-                fullscreen element, where the browser stops rendering it: you
-                would be stuck with Escape as the only exit. It also removes
-                the rail, which is the reason to be on this screen instead of
-                Stage. */}
             {workshop ? (
               <StageControl
                 base={base}
@@ -179,6 +173,12 @@ export default function PresenterPage({
                 onWorkshopChange={setWorkshop}
               />
             ) : null}
+            {/* The whole page, not the document pane. Filling only the pane
+                puts this header — and the way back out — outside the
+                fullscreen element, where the browser stops rendering it: you
+                would be stuck with Escape as the only exit. It also removes
+                the rail, which is the reason to be on this screen instead of
+                Stage. */}
             <FullscreenButton className="border border-line px-4 py-2.5 text-text-mute hover:text-text-hi" />
             <Link
               href={`/w/${workspaceId}/workshops/${workshopId}/stage`}
@@ -240,6 +240,7 @@ export default function PresenterPage({
             ) : null}
             {tab === "polls" ? <RailPolls base={base} polls={polls} act={act} /> : null}
             {tab === "lab" ? <RailLab base={base} exercises={exercises} act={act} /> : null}
+            {tab === "capture" ? <RailCapture base={base} act={act} /> : null}
             {error && contentUrl ? <ErrorNote>{error}</ErrorNote> : null}
           </div>
         </aside>

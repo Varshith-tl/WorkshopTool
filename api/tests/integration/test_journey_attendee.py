@@ -12,6 +12,12 @@ The facilitator here is scaffolding. The assertions are all about the seat.
 import pytest
 from fastapi.testclient import TestClient
 
+#: A brief the research agent has somewhere to start from — see services/brief.py.
+BRIEF = (
+    "Order to cash across the depot network: where invoice matching and "
+    "customer ETA calls cost finance and operations staff the most time."
+)
+
 # The six the API actually accepts — see schemas.Dimension.
 DIMENSIONS = [
     "business_value",
@@ -34,7 +40,7 @@ def room_fixture(client: TestClient, make_workspace):  # type: ignore[no-untyped
         headers=headers,
     ).json()["data"]
     base = f"/api/v1/workspaces/{workspace.id}/workshops/{workshop['id']}"
-    client.put(f"{base}/focus", json={"focus": "Order to cash"}, headers=headers)
+    client.put(f"{base}/focus", json={"focus": BRIEF}, headers=headers)
     client.post(f"{base}/research/start", headers=headers)
     client.post(f"{base}/experience/generate", headers=headers)
     client.post(f"{base}/live", headers=headers)

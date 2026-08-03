@@ -40,7 +40,9 @@ class Contribution:
     id: str
     text: str
     category: str
-    participant_id: str
+    #: None when the facilitator wrote it down on the room's behalf. It counts
+    #: as a contribution and not as a voice — nobody raised their hand.
+    participant_id: str | None
 
 
 @dataclass
@@ -94,7 +96,8 @@ def group(contributions: list[Contribution]) -> list[Theme]:
         # word it shares with the second rather than the first.
         home["words"] |= words
         home["items"].append(item)
-        home["people"].add(item.participant_id)
+        if item.participant_id is not None:
+            home["people"].add(item.participant_id)
         home["categories"].add(item.category)
 
     themes = [

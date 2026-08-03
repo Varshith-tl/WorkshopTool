@@ -236,6 +236,34 @@ def ask_question(  # type: ignore[no-untyped-def]
     return ok(QuestionOut.model_validate(question), status_code=201)
 
 
+@facilitator.post("/questions", status_code=201)
+def facilitator_asks(  # type: ignore[no-untyped-def]
+    body: QuestionCreate, workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep
+):
+    """The organizer putting a question to the room — spec §2.1.
+
+    No participant against it: it reads to everyone else exactly like any
+    other question, and it is nobody's seat.
+    """
+    workshop = _resolve_workshop(session, workspace, workshop_id)
+    question = Question(
+        workspace_id=workspace.id,
+        workshop_id=workshop.id,
+        participant_id=None,
+        text=body.text,
+    )
+    session.add(question)
+    session.commit()
+    get_bus().publish(
+        session,
+        workspace_id=workspace.id,
+        workshop_id=workshop.id,
+        kind="question.asked",
+        payload={"question_id": str(question.id)},
+    )
+    return ok(QuestionOut.model_validate(question), status_code=201)
+
+
 @participant.get("/session/questions")
 def session_questions(  # type: ignore[no-untyped-def]
     participant_: CurrentParticipant, session: SessionDep, page: PageDep

@@ -118,6 +118,38 @@ def _resolve_exercise(session, workspace, workshop_id, exercise_id) -> Exercise:
     return exercise
 
 
+@facilitator.put("/exercises/{exercise_id}")
+def update_exercise(  # type: ignore[no-untyped-def]
+    body: ExerciseCreate,
+    exercise_id: uuid.UUID,
+    workshop_id: uuid.UUID,
+    workspace: WorkspaceDep,
+    session: SessionDep,
+):
+    """Correct a lab with the room already in it — spec §6.5.
+
+    An edit rather than a replacement, so the reflections people have already
+    written stay attached. `ExerciseCreate` is reused deliberately: it carries
+    the check that a deep link points at a Google surface, and an update route
+    with a looser body would be the way around that check.
+    """
+    exercise = _resolve_exercise(session, workspace, workshop_id, exercise_id)
+    for field, value in body.model_dump().items():
+        setattr(exercise, field, value)
+    session.commit()
+
+    # People have the lab open on their phones. A silent change is one nobody
+    # in the room ever sees.
+    get_bus().publish(
+        session,
+        workspace_id=workspace.id,
+        workshop_id=exercise.workshop_id,
+        kind="exercise.updated",
+        payload={"exercise_id": str(exercise.id)},
+    )
+    return ok(ExerciseOut.model_validate(exercise))
+
+
 @facilitator.post("/exercises/{exercise_id}/activate")
 def activate_exercise(  # type: ignore[no-untyped-def]
     exercise_id: uuid.UUID, workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep

@@ -415,6 +415,66 @@ function economics() {
   };
 }
 
+describe("correcting a lab while the room is in it", () => {
+  it("offers an edit on an exercise that is already running", () => {
+    render(
+      <LabTab
+        base={BASE}
+        exercises={[exercise({ is_active: true })]}
+        progress={[]}
+        act={makeAct().act}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: /edit/i })).toBeInTheDocument();
+  });
+
+  it("sends the correction to the exercise rather than creating a second one", async () => {
+    const { act, calls } = makeAct();
+    render(
+      <LabTab base={BASE} exercises={[exercise()]} progress={[]} act={act} />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: /edit/i }));
+    // The "new exercise" aside has a Title field too — scope to the row.
+    const row = screen.getByRole("listitem");
+    const title = within(row).getByLabelText(/title/i);
+    await userEvent.clear(title);
+    await userEvent.type(title, "Summarise a real contract");
+    await userEvent.click(within(row).getByRole("button", { name: /save/i }));
+
+    await waitFor(() => expect(calls.length).toBe(1));
+    const url = String(vi.mocked(fetch).mock.calls[0][0]);
+    expect(url).toContain("/exercises/e1");
+    expect(vi.mocked(fetch).mock.calls[0][1]?.method).toBe("PUT");
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body)).title).toBe(
+      "Summarise a real contract",
+    );
+  });
+
+  it("keeps the deep link pointing at the surface, not at whatever was typed", async () => {
+    const { act } = makeAct();
+    render(<LabTab base={BASE} exercises={[exercise()]} progress={[]} act={act} />);
+
+    await userEvent.click(screen.getByRole("button", { name: /edit/i }));
+    await userEvent.click(screen.getByRole("button", { name: /save/i }));
+
+    const body = JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body));
+    expect(body.deep_link).toBe("https://gemini.google.com/app");
+  });
+
+  it("closes the form without sending anything when cancelled", async () => {
+    const { act, calls } = makeAct();
+    render(<LabTab base={BASE} exercises={[exercise()]} progress={[]} act={act} />);
+
+    await userEvent.click(screen.getByRole("button", { name: /edit/i }));
+    await userEvent.click(screen.getByRole("button", { name: /cancel/i }));
+
+    expect(calls.length).toBe(0);
+    expect(screen.getByRole("button", { name: /edit/i })).toBeInTheDocument();
+  });
+});
+
 describe("the ranked backlog", () => {
   it("explains itself when empty rather than looking broken", () => {
     render(<OpportunitiesTab base={BASE} opportunities={[]} act={makeAct().act} />);

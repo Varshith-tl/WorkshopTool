@@ -150,6 +150,14 @@ class PainPointCreate(BaseModel):
     source: Literal["pre_gate", "floating"] = "floating"
 
 
+class FacilitatorPainPoint(BaseModel):
+    """Written down on the room's behalf. No `source` — the route decides it,
+    because a client that could claim `pre_gate` could claim to be a person."""
+
+    text: str = Field(min_length=1, max_length=2000)
+    category: PainPointCategory
+
+
 class PainPointOut(ORMModel):
     id: uuid.UUID
     text: str
@@ -451,10 +459,17 @@ class FocusUpdate(BaseModel):
 
     @field_validator("focus")
     @classmethod
-    def _not_blank(cls, value: str) -> str:
-        if not value.strip():
+    def _researchable(cls, value: str) -> str:
+        """Spec §5 step 2 — a brief too thin to research is refused here rather
+        than discovered after a full agent run."""
+        from app.services.brief import TOO_VAGUE, is_researchable
+
+        brief = value.strip()
+        if not brief:
             raise ValueError("focus cannot be blank")
-        return value.strip()
+        if not is_researchable(brief):
+            raise ValueError(TOO_VAGUE)
+        return brief
 
 
 class PastedSource(BaseModel):
