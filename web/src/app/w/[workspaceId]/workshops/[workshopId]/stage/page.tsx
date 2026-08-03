@@ -10,6 +10,7 @@
 
 import { use, useCallback, useEffect, useState } from "react";
 import { DocumentFrame, type HostMessage } from "@/components/DocumentFrame";
+import { FullscreenButton } from "@/components/Fullscreen";
 import { ApiError, api, type ContentUrl, type Workshop, type WorkshopVersion } from "@/lib/api";
 import { cx } from "@/components/ui";
 
@@ -100,9 +101,12 @@ export default function StagePage({
             {String(index + 1).padStart(2, "0")} / {String(sections).padStart(2, "0")}
           </span>
         </p>
-        <p className="meta uppercase text-text-mute">
-          ← → move · F full screen · C hide
-        </p>
+        {/* The keys still work; the button is for the laptop someone else is
+            driving, and for anyone who never learns them. */}
+        <div className="pointer-events-auto flex items-center gap-6">
+          <FullscreenButton className="border border-line px-4 py-2.5 text-text-mute hover:text-text-hi" />
+          <p className="meta uppercase text-text-mute">← → move · C hide</p>
+        </div>
       </div>
 
       {/* Section progress. The one red element on this view. */}

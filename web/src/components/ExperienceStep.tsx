@@ -152,6 +152,18 @@ export function ExperienceStep({
           Versions · {versions.length}
         </button>
 
+        {/* The way into presenting, from the screen the organizer is already
+            on. It was only reachable from the run console, which is a screen
+            you go to on the day — not the one you finish building on. */}
+        <a
+          href={`/w/${workshop.workspace_id}/workshops/${workshop.id}/present`}
+          target="_blank"
+          rel="noreferrer noopener"
+          className="meta border border-line px-5 py-3 uppercase tracking-[0.14em] text-text-hi transition-colors hover:border-signal hover:text-signal-ink"
+        >
+          Present ↗
+        </a>
+
         <a
           href={joinUrl}
           target="_blank"

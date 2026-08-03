@@ -20,6 +20,7 @@
 import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
 import { DocumentFrame, type HostMessage } from "@/components/DocumentFrame";
+import { FullscreenButton } from "@/components/Fullscreen";
 import {
   RAIL_TABS,
   RailLab,
@@ -152,6 +153,13 @@ export default function PresenterPage({
             >
               {openQuestions} open question{openQuestions === 1 ? "" : "s"}
             </span>
+            {/* The whole page, not the document pane. Filling only the pane
+                puts this header — and the way back out — outside the
+                fullscreen element, where the browser stops rendering it: you
+                would be stuck with Escape as the only exit. It also removes
+                the rail, which is the reason to be on this screen instead of
+                Stage. */}
+            <FullscreenButton className="border border-line px-4 py-2.5 text-text-mute hover:text-text-hi" />
             <Link
               href={`/w/${workspaceId}/workshops/${workshopId}/stage`}
               target="_blank"
@@ -165,7 +173,7 @@ export default function PresenterPage({
       </header>
 
       <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_400px]">
-        <section className="min-h-0 border-r border-line">
+        <section className="min-h-0 border-r border-line bg-surface">
           {contentUrl ? (
             <DocumentFrame
               src={contentUrl}

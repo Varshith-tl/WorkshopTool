@@ -43,7 +43,8 @@ recorded, so any claim in the final proposal can be traced to who said it.
 you shape it by asking, and **every instruction makes a new version**. Nothing is ever
 overwritten, so *Versions* can send the room back to any earlier one.
 
-Above the preview: **Launch workshop**, **Versions**, **Attendee view**. Attendee view
+Above the preview: **Launch workshop**, **Versions**, **Present ↗**, **Attendee view**.
+Present opens the screen you run the session from. Attendee view
 opens the real join flow rather than a mock, because "what will they see?" deserves the
 real answer.
 
@@ -77,8 +78,8 @@ still sees nothing. Creating a poll or an exercise here **launches it in the sam
 nobody writes a poll mid-session and then leaves it in draft.
 
 **Stage mode** is what the projector shows: the document and nothing else. Arrows to move,
-`F` for full screen, `C` to hide the chrome. Open it on the second display from
-**Projector ↗**.
+`C` to hide the chrome, and a **Full screen** button (`F` still works). Open it on the
+second display from **Projector ↗**.
 
 **The run console** is the desk work — five tabs (Room, Polls, Questions, AI Lab,
 Opportunities) with room to write a proper poll, triage a backlog, or read every
@@ -101,7 +102,8 @@ content prompts, and the two are recorded separately.
 
 Inside, the workshop document fills the screen with a bar underneath — vote in a poll,
 ask a question, open a lab exercise, score the backlog, or add another contribution at
-any time.
+any time. **Full screen** sits above it, which on a phone gives back the third of the
+screen the browser chrome was using.
 
 ### Who sees what, when
 
@@ -211,7 +213,7 @@ cache.
 ## Checks
 
 ```bash
-npm --prefix web test          # 182 frontend tests
+npm --prefix web test          # 192 frontend tests
 npm --prefix web run typecheck
 npm --prefix web run lint
 uv run --directory api pytest  # 250 tests; 3 skip without Postgres

@@ -10,6 +10,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { DocumentFrame, type HostMessage } from "@/components/DocumentFrame";
+import { FullscreenButton } from "@/components/Fullscreen";
 import { ParticipantPanel, type PanelKey } from "@/components/SessionPanels";
 import {
   AccentRule,
@@ -186,6 +187,12 @@ export default function SessionPage() {
           </div>
         </div>
       )}
+
+      {/* Over the document, out of the way of the bar. On a phone this gives
+          back the third of the screen the browser chrome was using. */}
+      <FullscreenButton
+        className="fixed right-5 top-5 z-20 border border-line bg-surface-2/90 px-4 py-2.5 text-text-mute hover:text-text-hi"
+      />
 
       {hasNext ? (
         <button
