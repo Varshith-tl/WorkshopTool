@@ -1,111 +1,261 @@
 # Enterprise AI Workshop
 
-Workshop tool for conducting workshops for CXOs — a multi-tenant platform that delivers
-customer-specific Enterprise AI workshops as a web-native experience. Tilicho Labs LLP.
+Tilicho Labs runs Enterprise AI workshops for CXOs. This is the platform that makes each
+one specific to the customer in the room: AI researches the company, generates a
+**web-native workshop** — a website, not slides — and the session captures what the room
+says, ranks it, and leaves with an investment case.
 
 - **Business PRD:** `docs/PRD/Enterprise-AI-Workshop-PRD.pdf`
 - **Technical PRD:** `docs/TECHNICAL-PRD.md` — architecture, data model, build order
 - **How we work:** `CLAUDE.md` (rules) and `docs/PLAYBOOK.md` (process)
-- **Design system:** `docs/DESIGN.md` — Tilicho brand, binding
+- **Design system:** `docs/DESIGN.md` — the Tilicho brand, binding
 
-## Layout
+---
+
+## The flow
+
+Two people use this, and they never see the same screen.
+
+### The organizer — before the day
+
+A **workspace** is one customer engagement. Inside it, a **workshop** is one session.
+Opening a workshop walks four steps, and only one is visible at a time.
 
 ```
-web/    Next.js (App Router) · TypeScript · Tailwind v4
-api/    FastAPI · SQLAlchemy 2.0 · Alembic · Pydantic v2
-docs/   PRDs, tickets, design, decisions
+01 FOCUS ──▶ 02 RESEARCH ──▶ 03 EXPERIENCE ──▶ 04 SESSION
+   │              │                │                 │
+   │              │                │                 └─ polls and lab exercises,
+   │              │                │                    written days ahead
+   │              │                └─ the generated website, edited by asking
+   │              └─ what the agent found, as fields you can correct
+   └─ one question, plus whatever the customer sent
 ```
 
-## Running it
+**01 Focus.** One question — *what should the research cover?* — and a drop zone for
+anything the customer already sent. Pasted notes and uploaded files land in the same
+list; making someone classify their own material serves the database, not them.
 
-**Prerequisites:** Node 22+, Python 3.12+, [uv](https://docs.astral.sh/uv/), and `jq`.
-Postgres for anything beyond local exploration.
+**02 Research.** Runs as a background job and comes back as **editable fields**, not an
+opaque blob. The agent produces a first draft; a consultant corrects it; both are
+recorded, so any claim in the final proposal can be traced to who said it.
+
+**03 Experience.** Generates the workshop as a website. The preview sits beside a chat —
+you shape it by asking, and **every instruction makes a new version**. Nothing is ever
+overwritten, so *Versions* can send the room back to any earlier one.
+
+Above the preview: **Launch workshop**, **Versions**, **Attendee view**. Attendee view
+opens the real join flow rather than a mock, because "what will they see?" deserves the
+real answer.
+
+**04 Session.** Polls and Google AI Lab exercises, prepared now and driven on the day.
+Optional — a workshop with no polls is still a workshop.
+
+**The schedule** lives in the summary panel throughout: a date, a length, and who decides
+who gets in.
+
+### The organizer — on the day
+
+The **run console** is a separate screen from Edit mode, because preparing a workshop and
+running one are different jobs. Five tabs — Room, Polls, Questions, AI Lab,
+Opportunities — with the live counts always on screen. Everything pushes over SSE; you
+never refresh.
+
+**Stage mode** is the projector view: arrows to move, `F` for full screen, `C` to hide
+the chrome.
+
+### The attendee
+
+No account, no password. A six-character code, a name, an email.
+
+```
+/join ──▶ the gate ──▶ the workshop ──▶ Vote · Ask · Lab · Score · + Add
+            │
+            └─ "What takes too long where you sit?" — answered BEFORE seeing
+               any of our content, and skippable
+```
+
+The gate comes first on purpose: what someone walks in with is worth more than what our
+content prompts, and the two are recorded separately.
+
+Inside, the workshop document fills the screen with a bar underneath — vote in a poll,
+ask a question, open a lab exercise, score the backlog, or add another contribution at
+any time.
+
+### Who sees what, when
+
+This asymmetry is most of the product:
+
+| | The room sees | The facilitator sees |
+|---|---|---|
+| A poll before Launch | nothing | it, in draft |
+| A poll while open | the options | **the counts, live** |
+| A poll after Reveal | the counts | the counts |
+| An exercise before Start | nothing | it, idle |
+| A new version | the old one, until published | both |
+
+Poll counts stay hidden until the facilitator reveals them. If the first answers are on
+screen while people are still voting, the room anchors and the poll stops measuring
+anything.
+
+### Admission
+
+Whether an attendee can get in is one answer, computed server-side from three facts:
+
+```
+open = launched AND ( enabled by the organizer
+                    OR ( following the schedule AND now within the slot )
+                    OR ( following the schedule AND no slot was set ) )
+```
+
+The organizer's override beats the clock **in both directions** — a session that runs
+long should not lock the room, and a workshop launched by mistake should shut now.
+
+The gate is enforced on **every** participant request, not only at join: closing the room
+empties it, rather than only stopping new arrivals.
+
+---
+
+## Running it locally
+
+**Prerequisites:** Node 22+, Python 3.12+, [uv](https://docs.astral.sh/uv/), `jq`.
+
+### First time
 
 ```bash
-# API — http://localhost:8000  (docs at /docs)
+# 1. The database — a real PostgreSQL 16, as your own user.
+#    No Docker, no admin, no port conflict: it listens on a Unix socket only.
 cd api
 uv sync
-uv run python scripts/local_postgres.py   # rootless PostgreSQL 16, prints a URL
-cp .env.example .env                      # paste that URL as DATABASE_URL
-uv run alembic upgrade head
-uv run python scripts/seed_dev.py         # a dev staff user
-uv run uvicorn app.main:app --reload      # API          :8000
-uv run uvicorn app.content:app --port 8001  # content host :8001
+uv run python scripts/local_postgres.py        # prints a DATABASE_URL
 
-# Web — http://localhost:3000
-cd web
+cp .env.example .env                            # paste that URL in
+uv run alembic upgrade head
+uv run python scripts/seed_dev.py               # a dev staff user
+
+# 2. The frontend
+cd ../web
 cp .env.local.example .env.local
 npm install
-npm run dev
 ```
 
-The **content host** is a separate service on its own port. It serves generated workshop
-documents and nothing else — no session auth, no cookies. The app mints a short-lived
-HMAC capability URL per document; the content host verifies the signature. That is what
-lets AI-authored HTML render on an origin that cannot reach anything.
+### Every time — three processes
 
-`scripts/local_postgres.py` runs a real PostgreSQL as your own user — no Docker, no
-admin, no port conflict with a system Postgres (it listens on a Unix socket only).
-Stop it with `--stop`. Production is Cloud SQL; this is for development and CI.
+```bash
+uv run --directory api uvicorn app.main:app --reload        # API           :8000
+uv run --directory api uvicorn app.content:app --port 8001  # content host  :8001
+npm --prefix web run dev                                    # web           :3000
+```
 
-Use **one hostname** for web and API. `NEXT_PUBLIC_API_URL` is `http://127.0.0.1:8000`,
-so browse to <http://127.0.0.1:3000> — mixing `localhost` and `127.0.0.1` makes them
-cross-site and the `SameSite=Lax` participant cookie is withheld.
+Then open **<http://127.0.0.1:3000>**.
 
-On WSL the project sits on `/mnt/c` (drvfs), where **file-watch events are unreliable**.
-If an edit does not show up, restart `next dev`; it is not your browser cache.
+> **Use one hostname.** `NEXT_PUBLIC_API_URL` points at `127.0.0.1:8000`, so browse to
+> `127.0.0.1:3000` — mixing `localhost` and `127.0.0.1` makes them cross-site and the
+> `SameSite=Lax` participant cookie is silently withheld.
 
-## Try the whole loop
+**The content host is not optional.** The workshop preview and the attendee's document
+both render from it; skip it and you get an empty frame. It is a separate origin on
+purpose — AI-authored HTML runs somewhere that cannot reach your API or your cookies.
+
+Stop the database with `uv run python scripts/local_postgres.py --stop`. Production is
+Cloud SQL; this is for development and CI.
+
+### On WSL
+
+The project sits on `/mnt/c` (drvfs), where **file-watch events are unreliable**. If you
+edit a file and the page does not change, restart `next dev` — it is not your browser
+cache.
+
+---
+
+## Walking the whole thing
 
 1. <http://127.0.0.1:3000> — create a workspace, then a workshop.
-2. Inside the workshop, the guided setup runs in three steps:
-   **01 Focus** (what the research should cover, plus pasted notes or uploaded files) →
-   **02 Research** (runs the job, comes back as editable fields) →
-   **03 Experience** (**Generate the experience**).
-3. Step 03 puts the preview beside the edit chat, with **Launch workshop**,
-   **Versions** and **Attendee view** above it.
-4. **Launch workshop** → it turns into **Copy attendee link** and shows the join code.
-5. New browser (or private window) → paste that link, or <http://127.0.0.1:3000/join>
-   and type the code.
-6. Add a pain point at the gate, or skip. The bottom bar keeps **+ Add** available
-   alongside Vote / Ask / Lab / Score.
-7. Back in the organizer view: contributions appear under *From the room*.
-8. **Versions** → *Preview* any earlier version, or *Make live* to roll back. Nothing is
-   ever overwritten.
-9. **Open stage** — `←` `→` to move, `F` for full screen, `C` to hide chrome.
+2. **01 Focus** — type what the research should cover; drop a file or paste notes.
+3. **02 Research** — run it; correct a field or two.
+4. **03 Experience** — *Generate the experience*, then ask the chat for a change and watch
+   a second version appear.
+5. **04 Session** — write a poll and an AI Lab exercise.
+6. **Launch workshop** → copy the attendee link.
+7. Open that link in a private window. Contribute at the gate, then go in.
+8. Back in the run console: the contribution is under **Room**. Launch the poll from
+   **Polls**; the attendee sees options but no counts. **Reveal**; now they see both.
+9. **Versions** → *Make live* on the second version. The attendee gets a **Next** button.
+10. Set **Attendee access** to *Disabled*. Within one poll cycle the attendee's screen
+    says the workshop is closed.
 
-The experience content itself is still a placeholder document — the generator agent is
-the agent team's work. Everything around it is real.
+---
 
 ## Checks
 
 ```bash
-uv run --directory api pytest        # 135 tests on SQLite
-uv run --directory api ruff check .
-npm --prefix web test                # 44 frontend tests
+npm --prefix web test          # 168 frontend tests
 npm --prefix web run typecheck
-npm --prefix web run build
-
-# The full 138, including LISTEN/NOTIFY, need a real Postgres.
-# Use the SEPARATE test database — the suite drops every table.
-cd api && uv run python scripts/local_postgres.py
-TEST_DATABASE_URL='<the workshop_test URL it prints>' uv run pytest
+npm --prefix web run lint
+uv run --directory api pytest  # 250 tests; 3 skip without Postgres
+uv run --directory api ruff check .
 ```
 
-The three `test_postgres_notify.py` tests **skip** without `TEST_DATABASE_URL`. They
-are the only place `PostgresBus` is proven, so run them before trusting realtime.
+The three skipped tests are the only place `PostgresBus` LISTEN/NOTIFY is proven. Run
+them against a real engine before trusting realtime — with the **separate** test
+database, because the suite drops every table:
+
+```bash
+uv run --directory api python scripts/local_postgres.py   # prints both URLs
+TEST_DATABASE_URL='<the workshop_test URL>' uv run --directory api pytest
+```
+
+### A room's worth of load
+
+```bash
+uv run --directory api python scripts/workshop_load.py
+```
+
+Forty concurrent attendees against a running server: everyone joining at once, everyone
+voting on one poll, everyone scoring one opportunity, the room being closed and reopened
+under them. It needs the API up and a real database, which is why it lives in `scripts/`
+rather than the suite.
+
+---
+
+## Layout
+
+```
+web/    Next.js (App Router) · TypeScript · Tailwind v4 · vitest
+api/    FastAPI · SQLAlchemy 2.0 · Alembic · Pydantic v2 · pytest
+docs/   PRDs, design, decisions, tickets
+```
+
+Three rules that explain most of the code:
+
+- **Every response is `{ success, data, error }`.** No bare dicts, no raw models.
+- **Every tenant-scoped query filters on `workspace_id`** taken from the authenticated
+  request. A cross-tenant read returns **404, not 403** — existence is tenant information.
+- **AI output is untrusted input.** It is validated by Pydantic, persisted, and rendered
+  on an origin with `connect-src 'none'` inside a sandbox with no `allow-same-origin`.
+
+Lists are capped at 50 and refused above 200. Past the first page a client sends `before`
+and `before_id` from its oldest row — a cursor rather than an offset, because rows arrive
+while a facilitator is reading and an offset would show them the same row twice.
+
+Writes are rate-limited per identity. Joining charges **failed** attempts only: forty
+people in a meeting room share one office address, and charging them for getting the code
+right would lock the last arrivals out.
+
+---
 
 ## What is not built yet
 
-Agents. The workshop generator, research, clustering, economics and proposal agents are
-being built separately and plug into `api/app/agents/base.py` — the `AgentRunner`
-protocol. `StubAgentRunner` returns correctly-shaped fixtures so the product is
-buildable and demoable without them.
+**The agents.** Research, generate, edit, cluster, economics and proposal are being built
+separately against the `AgentRunner` protocol in `api/app/agents/base.py`.
+`StubAgentRunner` returns correctly-shaped fixtures, so the whole product is buildable and
+demoable without them — everything you see running is real except the words in the
+generated document.
 
-The job pipeline that runs them is built: `enqueue` writes a row, a dispatcher hands it
-to the worker, the client polls. `InlineDispatcher` runs jobs in-process for development;
-`CloudTasksDispatcher` pushes to the worker endpoint in production. Replacing
+The pipeline that will run them is built: `enqueue` writes a row, a dispatcher hands it to
+the worker, the client polls. `InlineDispatcher` runs jobs in-process for development;
+`CloudTasksDispatcher` pushes to the worker endpoint in production. Swapping
 `StubAgentRunner` is the only change an agent needs.
 
-Also not yet built: the Google SSO exchange (a dev header stands in; invitations and
-memberships are done), and PDF export.
+**Also outstanding:** the Google SSO exchange (a dev header stands in; invitations and
+memberships are done), PDF and PPTX export, and the clustering that should turn
+contributions into opportunities — today they are added by hand.

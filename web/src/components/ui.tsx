@@ -130,6 +130,32 @@ export function EmptyState({
   );
 }
 
+/**
+ * The end of a list that has more behind it.
+ *
+ * Full width and on the divider, so it reads as the continuation of the list
+ * rather than an action sitting beside it.
+ */
+export function LoadMore({
+  onClick,
+  loading,
+  count,
+}: {
+  onClick: () => void;
+  loading?: boolean;
+  count?: number;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={loading}
+      className="meta w-full border-t border-line py-5 uppercase tracking-[0.14em] text-text-mute transition-colors hover:text-signal-ink disabled:opacity-50"
+    >
+      {loading ? "Loading…" : `Load more${count ? ` · ${count} shown` : ""}`}
+    </button>
+  );
+}
+
 export function ErrorNote({ children }: { children: ReactNode }) {
   return (
     <p role="alert" className="meta mt-4 border-l-2 border-signal pl-3 text-signal-ink">

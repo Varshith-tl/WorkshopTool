@@ -13,7 +13,7 @@
  */
 
 import { useState } from "react";
-import { Button, Field, Kicker, cx, inputStyles } from "@/components/ui";
+import { Button, Field, Kicker, LoadMore, cx, inputStyles } from "@/components/ui";
 import {
   DIMENSIONS,
   type Exercise,
@@ -152,10 +152,16 @@ export function QuestionsTab({
   base,
   questions,
   act,
+  hasMore = false,
+  loading = false,
+  onLoadMore,
 }: {
   base: string;
   questions: Question[];
   act: (fn: () => Promise<unknown>) => Promise<void>;
+  hasMore?: boolean;
+  loading?: boolean;
+  onLoadMore?: () => void;
 }) {
   const setStatus = (id: string, status: string) =>
     act(() => api.post(`${base}/questions/${id}/status`, { status }));
@@ -202,6 +208,9 @@ export function QuestionsTab({
           ))}
         </ul>
       )}
+      {hasMore && onLoadMore ? (
+        <LoadMore onClick={onLoadMore} loading={loading} count={questions.length} />
+      ) : null}
     </Panel>
   );
 }

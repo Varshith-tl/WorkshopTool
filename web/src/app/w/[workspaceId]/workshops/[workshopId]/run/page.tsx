@@ -18,7 +18,8 @@ import {
   PollsTab,
   QuestionsTab,
 } from "@/components/RunPanels";
-import { ErrorNote, cx } from "@/components/ui";
+import { ErrorNote, LoadMore, cx } from "@/components/ui";
+import { usePagedList } from "@/lib/usePagedList";
 import {
   ApiError,
   type Exercise,
@@ -51,29 +52,34 @@ export default function RunConsole({
 
   const [tab, setTab] = useState<Tab>("room");
   const [polls, setPolls] = useState<Poll[]>([]);
-  const [questions, setQuestions] = useState<Question[]>([]);
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [progress, setProgress] = useState<ExerciseProgress[]>([]);
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
-  const [painPoints, setPainPoints] = useState<PainPoint[]>([]);
   const [error, setError] = useState<string | null>(null);
 
+  // The two lists that grow with the room. Everything else is bounded by what
+  // the facilitator authored, so it loads whole.
+  const contributions = usePagedList<PainPoint>(`${base}/pain-points`);
+  const asked = usePagedList<Question>(`${base}/questions`);
+  const questions = asked.items;
+  // Pulled out so the dependency array below names them — the hook objects are
+  // new each render, the callbacks inside them are not.
+  const { reload: reloadContributions } = contributions;
+  const { reload: reloadAsked } = asked;
+
   const refresh = useCallback(async () => {
-    const [p, q, e, pr, o, pp] = await Promise.all([
+    const [p, e, pr, o] = await Promise.all([
       api.get<Poll[]>(`${base}/polls`).catch(() => []),
-      api.get<Question[]>(`${base}/questions`).catch(() => []),
       api.get<Exercise[]>(`${base}/exercises`).catch(() => []),
       api.get<ExerciseProgress[]>(`${base}/exercises/progress`).catch(() => []),
       api.get<Opportunity[]>(`${base}/opportunities`).catch(() => []),
-      api.get<PainPoint[]>(`${base}/pain-points`).catch(() => []),
     ]);
     setPolls(p);
-    setQuestions(q);
     setExercises(e);
     setProgress(pr);
     setOpportunities(o);
-    setPainPoints(pp);
-  }, [base]);
+    await Promise.all([reloadContributions(), reloadAsked()]);
+  }, [base, reloadContributions, reloadAsked]);
 
   useEffect(() => {
     refresh().catch((e: ApiError) => setError(e.message));
@@ -107,7 +113,7 @@ export default function RunConsole({
             <h1 className="display-3 mt-3 text-text-hi">Run console</h1>
           </div>
           <div className="flex flex-wrap items-center gap-8">
-            <Stat label="Contributions" value={painPoints.length} />
+            <Stat label="Contributions" value={contributions.items.length} />
             <Stat label="Open questions" value={openQuestions.length} accent={openQuestions.length > 0} />
             <Link
               href={`/w/${workspaceId}/workshops/${workshopId}/stage`}
@@ -144,9 +150,25 @@ export default function RunConsole({
 
       <div className="shell py-12">
         {error ? <ErrorNote>{error}</ErrorNote> : null}
-        {tab === "room" ? <RoomTab painPoints={painPoints} /> : null}
+        {tab === "room" ? (
+          <RoomTab
+            painPoints={contributions.items}
+            hasMore={contributions.hasMore}
+            loading={contributions.loading}
+            onLoadMore={contributions.loadMore}
+          />
+        ) : null}
         {tab === "polls" ? <PollsTab base={base} polls={polls} act={act} /> : null}
-        {tab === "questions" ? <QuestionsTab base={base} questions={questions} act={act} /> : null}
+        {tab === "questions" ? (
+          <QuestionsTab
+            base={base}
+            questions={questions}
+            act={act}
+            hasMore={asked.hasMore}
+            loading={asked.loading}
+            onLoadMore={asked.loadMore}
+          />
+        ) : null}
         {tab === "lab" ? (
           <LabTab base={base} exercises={exercises} progress={progress} act={act} />
         ) : null}
@@ -171,7 +193,17 @@ function Stat({ label, value, accent }: { label: string; value: number; accent?:
 
 // --- room -------------------------------------------------------------------
 
-function RoomTab({ painPoints }: { painPoints: PainPoint[] }) {
+function RoomTab({
+  painPoints,
+  hasMore,
+  loading,
+  onLoadMore,
+}: {
+  painPoints: PainPoint[];
+  hasMore: boolean;
+  loading: boolean;
+  onLoadMore: () => void;
+}) {
   const byCategory = painPoints.reduce<Record<string, number>>((acc, point) => {
     acc[point.category] = (acc[point.category] ?? 0) + 1;
     return acc;
@@ -200,6 +232,9 @@ function RoomTab({ painPoints }: { painPoints: PainPoint[] }) {
               </li>
             ))}
           </ul>
+          {hasMore ? (
+            <LoadMore onClick={onLoadMore} loading={loading} count={painPoints.length} />
+          ) : null}
         </>
       )}
     </Panel>
