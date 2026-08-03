@@ -58,7 +58,10 @@ export default function SessionPage() {
   const [captureOpen, setCaptureOpen] = useState(false);
   const [panel, setPanel] = useState<PanelKey | null>(null);
   const [hasNext, setHasNext] = useState(false);
-  const [ordinal, setOrdinal] = useState<number | null>(null);
+  // Which of the two parts of the workshop this person is on. Everyone lands
+  // on the presentation, including someone who joins after the room moved —
+  // arriving late should not mean skipping the workshop.
+  const [part, setPart] = useState<"presentation" | "analysis">("presentation");
   const [mine, setMine] = useState<PainPoint[]>([]);
 
   useEffect(() => {
@@ -80,16 +83,14 @@ export default function SessionPage() {
     let stopped = false;
     async function load() {
       try {
-        const query = ordinal === null ? "" : `?ordinal=${ordinal}`;
         const d = await api.get<{
           url: string;
           ordinal: number;
           has_next: boolean;
-        }>(`/api/v1/session/content-url${query}`);
+        }>(`/api/v1/session/content-url?stage=${part}`);
         if (stopped) return;
         setContentUrl(d.url);
         setHasNext(d.has_next);
-        if (ordinal === null) setOrdinal(d.ordinal);
       } catch (e) {
         if (stopped || !(e instanceof ApiError)) return;
         // The organizer disabled it, or the scheduled time ran out. That is a
@@ -104,14 +105,14 @@ export default function SessionPage() {
       }
     }
     void load();
-    // The facilitator can publish a new version mid-session; "Next" must appear
-    // without anyone reloading the page.
+    // The facilitator opens the gate mid-session; "Next" must appear without
+    // anyone reloading the page.
     const timer = setInterval(load, 5000);
     return () => {
       stopped = true;
       clearInterval(timer);
     };
-  }, [stage, ordinal]);
+  }, [stage, part]);
 
   const onSubmitted = useCallback((point: PainPoint) => {
     setMine((current) => [point, ...current]);
@@ -197,7 +198,7 @@ export default function SessionPage() {
       {hasNext ? (
         <button
           onClick={() => {
-            setOrdinal(null);
+            setPart("analysis");
             setHasNext(false);
           }}
           className="fixed inset-x-0 bottom-[76px] z-20 mx-auto flex w-[calc(100%-56px)] max-w-[420px] items-center justify-center gap-3 bg-signal py-4 text-white transition-colors hover:bg-signal-deep"

@@ -1,13 +1,12 @@
 import re
 import secrets
 import uuid
-from datetime import UTC, datetime
 
 from fastapi import APIRouter
 from sqlalchemy import select
 
 from app.auth import CurrentUser, SessionDep, WorkspaceDep
-from app.envelope import NotFound, ValidationFailed, ok
+from app.envelope import Conflict, NotFound, ValidationFailed, ok
 from app.models import (
     Membership,
     PainPoint,
@@ -20,6 +19,7 @@ from app.paging import PageDep
 from app.schemas import (
     AdmissionUpdate,
     PainPointOut,
+    StageGateUpdate,
     VersionCreate,
     VersionOut,
     WorkshopCreate,
@@ -29,7 +29,7 @@ from app.schemas import (
     WorkspaceOut,
 )
 from app.services.html_validation import HtmlValidationError, check_untrusted_html
-from app.services.versions import publish_if_first
+from app.services.versions import live_version, make_live, publish_if_first
 
 router = APIRouter(prefix="/api/v1")
 
@@ -184,6 +184,23 @@ def set_admission(  # type: ignore[no-untyped-def]
     return ok(_workshop_out(session, workshop))
 
 
+@router.put("/workspaces/{workspace_id}/workshops/{workshop_id}/stage-gate")
+def set_stage_gate(  # type: ignore[no-untyped-def]
+    body: StageGateUpdate, workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep
+):
+    """Let the room follow the organizer into the analysis, or hold it back.
+
+    Refused before there is an analysis to move to: a Next button that leads
+    nowhere is worse in front of a room than no Next button at all.
+    """
+    workshop = _resolve_workshop(session, workspace, workshop_id)
+    if body.gate == "allowed" and workshop.analysis_version_id is None:
+        raise Conflict("no_analysis", "Build and publish the opportunities website first")
+    workshop.stage_gate = body.gate
+    session.commit()
+    return ok(_workshop_out(session, workshop))
+
+
 @router.put("/workspaces/{workspace_id}/workshops/{workshop_id}/schedule")
 def set_schedule(  # type: ignore[no-untyped-def]
     body: WorkshopSchedule, workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep
@@ -266,14 +283,10 @@ def create_version(  # type: ignore[no-untyped-def]
 
 
 @versions.get("/live")
-def live_version(workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep):  # type: ignore[no-untyped-def]
+def get_live_version(workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep):  # type: ignore[no-untyped-def]
+    """What the room is looking at — the same answer the room's own route gives."""
     workshop = _resolve_workshop(session, workspace, workshop_id)
-    version = session.scalar(
-        select(WorkshopVersion)
-        .where(WorkshopVersion.workshop_id == workshop.id, WorkshopVersion.enabled_at.is_not(None))
-        .order_by(WorkshopVersion.enabled_at.desc())
-        .limit(1)
-    )
+    version = live_version(session, workshop)
     if version is None:
         raise NotFound("No version has been enabled yet")
     return ok(VersionOut.model_validate(version))
@@ -328,8 +341,9 @@ def version_content_url(  # type: ignore[no-untyped-def]
 def enable_version(  # type: ignore[no-untyped-def]
     version_id: uuid.UUID, workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep
 ):
+    """Put a version in front of the room. Naming an earlier one is the revert."""
     version = _resolve_version(session, workspace, workshop_id, version_id)
-    version.enabled_at = datetime.now(UTC)
+    make_live(session, version)
     session.commit()
     return ok(VersionOut.model_validate(version))
 

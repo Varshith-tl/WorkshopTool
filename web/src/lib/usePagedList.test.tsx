@@ -225,3 +225,83 @@ describe("when it goes wrong", () => {
     expect(result.current.error).toMatch(/nope/i);
   });
 });
+
+describe("a list read oldest first", () => {
+  /** Oldest first, the way the server returns a queue. */
+  function queue(from: number, count: number): Row[] {
+    return Array.from({ length: count }, (_, i) => {
+      const n = from + i;
+      return {
+        id: `q${String(n).padStart(4, "0")}`,
+        created_at: new Date(Date.UTC(2026, 7, 1, 12, 0, 0) + n * 1000).toISOString(),
+        text: `asked ${n}`,
+      };
+    });
+  }
+
+  it("keeps the first-asked question first", async () => {
+    respondWith([queue(0, 3)]);
+
+    const { result } = renderHook(() =>
+      usePagedList<Row>("/api/v1/session/questions", { oldestFirst: true }),
+    );
+
+    await waitFor(() => expect(result.current.items).toHaveLength(3));
+    expect(result.current.items.map((r) => r.text)).toEqual(["asked 0", "asked 1", "asked 2"]);
+  });
+
+  it("walks forward from the newest row it holds, not the oldest", async () => {
+    respondWith([queue(0, PAGE_SIZE), queue(PAGE_SIZE, 2)]);
+    const { result } = renderHook(() =>
+      usePagedList<Row>("/api/v1/session/questions", { oldestFirst: true }),
+    );
+    await waitFor(() => expect(result.current.items).toHaveLength(PAGE_SIZE));
+
+    await act(() => result.current.loadMore());
+
+    const url = String(vi.mocked(fetch).mock.calls[1][0]);
+    expect(url).toContain("after=");
+    expect(url).toContain(`after_id=q${String(PAGE_SIZE - 1).padStart(4, "0")}`);
+    expect(result.current.items).toHaveLength(PAGE_SIZE + 2);
+  });
+
+  it("still merges rather than collapsing when the room refreshes it", async () => {
+    respondWith([queue(0, PAGE_SIZE), queue(PAGE_SIZE, 2), queue(0, PAGE_SIZE)]);
+    const { result } = renderHook(() =>
+      usePagedList<Row>("/api/v1/session/questions", { oldestFirst: true }),
+    );
+    await waitFor(() => expect(result.current.items).toHaveLength(PAGE_SIZE));
+    await act(() => result.current.loadMore());
+
+    await act(() => result.current.reload());
+
+    expect(result.current.items).toHaveLength(PAGE_SIZE + 2);
+  });
+});
+
+describe("a queue that keeps growing", () => {
+  function queue(from: number, count: number): Row[] {
+    return Array.from({ length: count }, (_, i) => {
+      const n = from + i;
+      return {
+        id: `q${String(n).padStart(4, "0")}`,
+        created_at: new Date(Date.UTC(2026, 7, 1, 12, 0, 0) + n * 1000).toISOString(),
+        text: `asked ${n}`,
+      };
+    });
+  }
+
+  it("surfaces a question asked after the list grew past one page", async () => {
+    // Page one is the oldest rows and never changes, so a reload that only
+    // fetched it would leave the room staring at a stale queue.
+    respondWith([queue(0, PAGE_SIZE), queue(0, PAGE_SIZE), queue(PAGE_SIZE, 1)]);
+    const { result } = renderHook(() =>
+      usePagedList<Row>("/api/v1/session/questions", { oldestFirst: true }),
+    );
+    await waitFor(() => expect(result.current.items).toHaveLength(PAGE_SIZE));
+
+    await act(() => result.current.reload());
+
+    expect(result.current.items.at(-1)?.text).toBe(`asked ${PAGE_SIZE}`);
+  });
+});

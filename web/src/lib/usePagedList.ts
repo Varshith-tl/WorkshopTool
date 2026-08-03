@@ -27,13 +27,23 @@ function newestFirst(a: Row, b: Row) {
   return a.id < b.id ? 1 : -1;
 }
 
-function merge<T extends Row>(held: T[], arriving: T[]): T[] {
+function merge<T extends Row>(held: T[], arriving: T[], oldestFirst: boolean): T[] {
   const byId = new Map(held.map((row) => [row.id, row]));
   for (const row of arriving) byId.set(row.id, row);
-  return [...byId.values()].sort(newestFirst);
+  const order = oldestFirst ? (a: Row, b: Row) => -newestFirst(a, b) : newestFirst;
+  return [...byId.values()].sort(order);
 }
 
-export function usePagedList<T extends Row>(path: string | null, pageSize = PAGE_SIZE) {
+/**
+ * `oldestFirst` is for queues rather than feeds. Questions are answered
+ * first-asked-first, so the first page has to be the oldest rows and Load more
+ * has to walk forward — which means the cursor comes off the END of what is
+ * held, not the start, and the server compares the other way round.
+ */
+export function usePagedList<T extends Row>(
+  path: string | null,
+  { pageSize = PAGE_SIZE, oldestFirst = false }: { pageSize?: number; oldestFirst?: boolean } = {},
+) {
   const [items, setItems] = useState<T[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -49,18 +59,26 @@ export function usePagedList<T extends Row>(path: string | null, pageSize = PAGE
       if (!path) return [];
       const query = new URLSearchParams({ limit: String(pageSize) });
       if (cursor) {
-        query.set("before", cursor.created_at);
-        query.set("before_id", cursor.id);
+        query.set(oldestFirst ? "after" : "before", cursor.created_at);
+        query.set(oldestFirst ? "after_id" : "before_id", cursor.id);
       }
       return api.get<T[]>(`${path}?${query}`);
     },
-    [path, pageSize],
+    [path, pageSize, oldestFirst],
   );
 
   const reload = useCallback(async () => {
     try {
       const page = await fetchPage();
-      setItems((current) => merge(current, page));
+      // Reading a queue forward, page one is the OLDEST rows — so it never
+      // contains the question just asked. Once the list is longer than a page,
+      // the tail has to be fetched too or the room stops seeing new questions.
+      // Page one is still worth re-reading: it carries status changes.
+      const tail =
+        oldestFirst && held.current.length >= pageSize && held.current.at(-1)
+          ? await fetchPage(held.current.at(-1))
+          : [];
+      setItems((current) => merge(current, [...page, ...tail], oldestFirst));
       // Only the first load can tell us there is more; afterwards `hasMore`
       // belongs to the deepest page fetched, not to this one.
       setHasMore((current) => (held.current.length === 0 ? page.length === pageSize : current));
@@ -68,15 +86,17 @@ export function usePagedList<T extends Row>(path: string | null, pageSize = PAGE
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Could not load that.");
     }
-  }, [fetchPage, pageSize]);
+  }, [fetchPage, pageSize, oldestFirst]);
 
   const loadMore = useCallback(async () => {
-    const oldest = held.current.at(-1);
-    if (!oldest || loading) return;
+    // The far end of what is held, whichever end that is. Reading a queue
+    // forward, the cursor is the newest row; reading a feed back, the oldest.
+    const edge = held.current.at(-1);
+    if (!edge || loading) return;
     setLoading(true);
     try {
-      const page = await fetchPage(oldest);
-      setItems((current) => merge(current, page));
+      const page = await fetchPage(edge);
+      setItems((current) => merge(current, page, oldestFirst));
       setHasMore(page.length === pageSize);
       setError(null);
     } catch (e) {
@@ -84,7 +104,7 @@ export function usePagedList<T extends Row>(path: string | null, pageSize = PAGE
     } finally {
       setLoading(false);
     }
-  }, [fetchPage, loading, pageSize]);
+  }, [fetchPage, loading, pageSize, oldestFirst]);
 
   useEffect(() => {
     setItems([]);

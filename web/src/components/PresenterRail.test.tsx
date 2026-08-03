@@ -9,8 +9,8 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { RailLab, RailPolls, RailQuestions } from "./PresenterRail";
-import type { Exercise, Poll, Question } from "@/lib/api";
+import { RailLab, RailPolls, RailQuestions, StageControl } from "./PresenterRail";
+import type { Exercise, Poll, Question, Workshop } from "@/lib/api";
 
 const BASE = "/api/v1/workspaces/ws1/workshops/wk1";
 
@@ -257,5 +257,111 @@ describe("the rail does not leak one poll's controls into another", () => {
     await userEvent.click(within(second).getByRole("button", { name: /^launch$/i }));
 
     expect(String(vi.mocked(fetch).mock.calls[0][0])).toContain("/polls/pB/launch");
+  });
+});
+
+describe("moving the room to the analysis", () => {
+  function workshop(overrides: Partial<Workshop> = {}): Workshop {
+    return {
+      id: "wk1",
+      workspace_id: "ws1",
+      title: "Enterprise AI Discovery",
+      join_code: "ABC123",
+      status: "live",
+      origin: "new",
+      source_workshop_ids: [],
+      scheduled_at: null,
+      duration_minutes: null,
+      scheduled_ends_at: null,
+      admission: "open",
+      live_version_id: "v1",
+      analysis_version_id: null,
+      stage_gate: "locked",
+      open_to_attendees: true,
+      created_at: "2026-08-01T10:00:00Z",
+      ...overrides,
+    };
+  }
+
+  function show(w: Workshop, props: Partial<React.ComponentProps<typeof StageControl>> = {}) {
+    return render(
+      <StageControl
+        base={BASE}
+        workshop={w}
+        stage="presentation"
+        onStage={vi.fn()}
+        onWorkshopChange={vi.fn()}
+        {...props}
+      />,
+    );
+  }
+
+  it("offers nothing to move to until the analysis has been built", () => {
+    show(workshop());
+
+    expect(screen.queryByRole("button", { name: /next/i })).toBeNull();
+  });
+
+  it("lets the organizer walk in before the room does", async () => {
+    const onStage = vi.fn();
+    show(workshop({ analysis_version_id: "v2" }), { onStage });
+
+    await userEvent.click(screen.getByRole("button", { name: /next/i }));
+
+    expect(onStage).toHaveBeenCalledWith("analysis");
+  });
+
+  it("keeps Next available while the room is still held back", () => {
+    // The separation is the point: the organizer goes first, the room waits.
+    show(workshop({ analysis_version_id: "v2", stage_gate: "locked" }));
+
+    expect(screen.getByRole("button", { name: /next/i })).toBeEnabled();
+  });
+
+  it("opens the gate for the room", async () => {
+    respond([{ ...workshop({ analysis_version_id: "v2" }), stage_gate: "allowed" }]);
+    const onWorkshopChange = vi.fn();
+    show(workshop({ analysis_version_id: "v2" }), { onWorkshopChange });
+
+    await userEvent.click(screen.getByRole("button", { name: /allow/i }));
+
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    const call = vi.mocked(fetch).mock.calls[0];
+    expect(String(call[0])).toContain("/stage-gate");
+    expect(JSON.parse(String(call[1]?.body))).toEqual({ gate: "allowed" });
+  });
+
+  it("says the room is following once it is open", () => {
+    show(workshop({ analysis_version_id: "v2", stage_gate: "allowed" }));
+
+    expect(screen.getByText(/room can follow/i)).toBeInTheDocument();
+  });
+
+  it("takes it back when Allow was pressed too early", async () => {
+    respond([workshop({ analysis_version_id: "v2" })]);
+    show(workshop({ analysis_version_id: "v2", stage_gate: "allowed" }));
+
+    await userEvent.click(screen.getByRole("button", { name: /hold/i }));
+
+    const call = vi.mocked(fetch).mock.calls[0];
+    expect(JSON.parse(String(call[1]?.body))).toEqual({ gate: "locked" });
+  });
+
+  it("says why when the gate is refused rather than failing quietly", async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: false,
+      status: 409,
+      json: () =>
+        Promise.resolve({
+          success: false,
+          data: null,
+          error: { code: "no_analysis", message: "Build and publish the opportunities website first" },
+        }),
+    } as Response);
+    show(workshop({ analysis_version_id: "v2" }));
+
+    await userEvent.click(screen.getByRole("button", { name: /allow/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/opportunities website/i);
   });
 });

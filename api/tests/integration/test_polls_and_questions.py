@@ -164,24 +164,138 @@ def test_asking_without_joining_is_rejected(client: TestClient) -> None:
     assert client.post("/api/v1/questions", json={"text": "Sneaky"}).status_code == 401
 
 
+def _ask(client: TestClient, *texts: str) -> None:
+    for text in texts:
+        client.post("/api/v1/questions", json={"text": text})
+
+
+def test_the_room_can_see_what_the_room_asked(client: TestClient, session_ctx) -> None:
+    """Q&A was write-only: an attendee could ask and never see it land, so the
+    same question arrived four times."""
+    _ask(client, "What about data residency?")
+
+    listed = client.get("/api/v1/session/questions")
+
+    assert listed.status_code == 200
+    assert [q["text"] for q in listed.json()["data"]] == ["What about data residency?"]
+
+
+def test_the_room_reads_questions_first_asked_first(client: TestClient, session_ctx) -> None:
+    _ask(client, "First", "Second", "Third")
+
+    texts = [q["text"] for q in client.get("/api/v1/session/questions").json()["data"]]
+
+    assert texts == ["First", "Second", "Third"]
+
+
+def test_the_facilitator_answers_in_the_order_they_were_asked(
+    client: TestClient, session_ctx
+) -> None:
+    """First submitted, first served. Newest-first meant the opposite."""
+    _ask(client, "First", "Second", "Third")
+
+    listed = client.get(f"{session_ctx['base']}/questions", headers=session_ctx["headers"])
+
+    assert [q["text"] for q in listed.json()["data"]] == ["First", "Second", "Third"]
+
+
+def test_paging_questions_walks_forward_without_repeating_or_skipping(
+    client: TestClient, session_ctx
+) -> None:
+    """Forty people in a room submit inside the same second — the cursor has to
+    break ties the same way the ordering does, or a question is lost."""
+    _ask(client, *[f"Q{n:02d}" for n in range(12)])
+    base = f"{session_ctx['base']}/questions"
+
+    first = client.get(f"{base}?limit=5", headers=session_ctx["headers"]).json()["data"]
+    last = first[-1]
+    second = client.get(
+        f"{base}?limit=5&after={last['created_at']}&after_id={last['id']}",
+        headers=session_ctx["headers"],
+    ).json()["data"]
+
+    assert [q["text"] for q in first] == [f"Q{n:02d}" for n in range(5)]
+    assert [q["text"] for q in second] == [f"Q{n:02d}" for n in range(5, 10)]
+
+
+def test_a_dismissed_question_leaves_the_room_but_not_the_record(
+    client: TestClient, session_ctx
+) -> None:
+    """The facilitator's own list keeps everything; the room stops seeing what
+    was ruled out, or dismissing a question would achieve nothing."""
+    created = client.post("/api/v1/questions", json={"text": "Off topic"}).json()["data"]
+
+    client.post(
+        f"{session_ctx['base']}/questions/{created['id']}/status",
+        json={"status": "dismissed"},
+        headers=session_ctx["headers"],
+    )
+
+    assert client.get("/api/v1/session/questions").json()["data"] == []
+    kept = client.get(f"{session_ctx['base']}/questions", headers=session_ctx["headers"])
+    assert len(kept.json()["data"]) == 1
+
+
+def test_an_answered_question_stays_visible_to_the_room(client: TestClient, session_ctx) -> None:
+    created = client.post("/api/v1/questions", json={"text": "Answered live"}).json()["data"]
+
+    client.post(
+        f"{session_ctx['base']}/questions/{created['id']}/status",
+        json={"status": "answered"},
+        headers=session_ctx["headers"],
+    )
+
+    seen = client.get("/api/v1/session/questions").json()["data"]
+    assert [q["status"] for q in seen] == ["answered"]
+
+
+def test_the_room_only_sees_its_own_workshop_questions(
+    client: TestClient, session_ctx, make_workspace
+) -> None:
+    other_ws, other_user = make_workspace("Rival", "rival@tilicho.in")
+    other = client.post(
+        f"/api/v1/workspaces/{other_ws.id}/workshops",
+        json={"title": "Rival day"},
+        headers={"X-Dev-User": other_user.email},
+    ).json()["data"]
+    client.post(
+        f"/api/v1/workspaces/{other_ws.id}/workshops/{other['id']}/live",
+        headers={"X-Dev-User": other_user.email},
+    )
+    _ask(client, "Ours")
+
+    # Joining the other workshop replaces the participant cookie.
+    client.post(
+        "/api/v1/join",
+        json={"join_code": other["join_code"], "name": "Spy", "email": "spy@rival.com"},
+    )
+
+    assert client.get("/api/v1/session/questions").json()["data"] == []
+
+
 # --- the Next button -------------------------------------------------------
 
 
-def test_participant_is_told_when_a_later_version_exists(client: TestClient, session_ctx) -> None:
+def test_publishing_the_analysis_is_not_by_itself_a_next(
+    client: TestClient, session_ctx
+) -> None:
+    """Building stage two is preparation. Allow is the decision — see
+    test_stage_gate.py for the whole of it."""
     base = session_ctx["base"]
     headers = session_ctx["headers"]
     v1 = client.post(
         f"{base}/versions", json={"html": "<h1>One</h1>", "kind": "primary"}, headers=headers
     ).json()["data"]
     client.post(f"{base}/versions/{v1['id']}/enable", headers=headers)
-
-    before = client.get("/api/v1/session/document").json()["data"]
-    assert before["has_next"] is False
+    assert client.get("/api/v1/session/document").json()["data"]["has_next"] is False
 
     v2 = client.post(
         f"{base}/versions", json={"html": "<h1>Two</h1>", "kind": "executive"}, headers=headers
     ).json()["data"]
     client.post(f"{base}/versions/{v2['id']}/enable", headers=headers)
 
-    after = client.get(f"/api/v1/session/document?ordinal={before['ordinal']}").json()["data"]
-    assert after["has_next"] is True
+    assert client.get("/api/v1/session/document").json()["data"]["has_next"] is False
+
+    client.put(f"{base}/stage-gate", json={"gate": "allowed"}, headers=headers)
+
+    assert client.get("/api/v1/session/document").json()["data"]["has_next"] is True

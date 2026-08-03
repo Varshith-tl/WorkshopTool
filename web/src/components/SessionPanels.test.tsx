@@ -197,31 +197,96 @@ describe("polls", () => {
   });
 });
 
+const ASKED = [
+  { id: "q1", text: "What about data residency?", status: "open", created_at: "2026-08-01T10:00:00Z" },
+  { id: "q2", text: "Does it work offline?", status: "answered", created_at: "2026-08-01T10:01:00Z" },
+];
+
+/** The list is a GET on /session/questions; asking is a POST on /questions. */
+function mockAsk(asked: unknown = ASKED, post: { body: unknown; status?: number } = { body: envelope({ id: "q3", status: "open" }) }) {
+  mockRoutes([
+    { match: /session\/questions/, body: envelope(asked) },
+    { match: /questions/, body: post.body, status: post.status },
+  ]);
+}
+
 describe("asking a question", () => {
-  it("confirms the question reached the facilitator", async () => {
-    mockRoutes([{ match: /questions/, body: envelope({ id: "q1", status: "open" }) }]);
+  it("shows what the room has already asked", async () => {
+    mockAsk();
+
+    render(<ParticipantPanel panel="ask" onClose={vi.fn()} />);
+
+    expect(await screen.findByText("What about data residency?")).toBeInTheDocument();
+    expect(screen.getByText("Does it work offline?")).toBeInTheDocument();
+  });
+
+  it("keeps them in the order they were asked", async () => {
+    mockAsk();
+
+    render(<ParticipantPanel panel="ask" onClose={vi.fn()} />);
+
+    await screen.findByText("What about data residency?");
+    const items = screen.getAllByRole("listitem").map((li) => li.textContent);
+    expect(items[0]).toContain("What about data residency?");
+    expect(items[1]).toContain("Does it work offline?");
+  });
+
+  it("marks the ones already answered", async () => {
+    mockAsk();
+
+    render(<ParticipantPanel panel="ask" onClose={vi.fn()} />);
+
+    expect(await screen.findByText(/answered/i)).toBeInTheDocument();
+  });
+
+  it("says so when nobody has asked anything yet", async () => {
+    mockAsk([]);
+
+    render(<ParticipantPanel panel="ask" onClose={vi.fn()} />);
+
+    expect(await screen.findByText(/no questions yet/i)).toBeInTheDocument();
+  });
+
+  it("confirms the question reached the room", async () => {
+    mockAsk();
 
     render(<ParticipantPanel panel="ask" onClose={vi.fn()} />);
     await userEvent.type(screen.getByRole("textbox"), "What about data residency?");
     await userEvent.click(screen.getByRole("button", { name: /send/i }));
 
-    expect(await screen.findByText(/sent to the facilitator/i)).toBeInTheDocument();
+    expect(await screen.findByText("Asked")).toBeInTheDocument();
+  });
+
+  it("stays open so the asker watches their question land", async () => {
+    // It used to close itself after 900ms, because there was nothing to look
+    // at. Now the queue is on screen and closing would hide the answer.
+    mockAsk();
+    const onClose = vi.fn();
+
+    render(<ParticipantPanel panel="ask" onClose={onClose} />);
+    await userEvent.type(screen.getByRole("textbox"), "Anything?");
+    await userEvent.click(screen.getByRole("button", { name: /send/i }));
+    await screen.findByText("Asked");
+
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("trims the question before it is sent", async () => {
-    mockRoutes([{ match: /questions/, body: envelope({ id: "q1", status: "open" }) }]);
+    mockAsk();
 
     render(<ParticipantPanel panel="ask" onClose={vi.fn()} />);
     await userEvent.type(screen.getByRole("textbox"), "   Data residency?   ");
     await userEvent.click(screen.getByRole("button", { name: /send/i }));
 
     await waitFor(() => expect(fetch).toHaveBeenCalled());
-    const call = vi.mocked(fetch).mock.calls.find((c) => /questions/.test(String(c[0])))!;
+    const call = vi
+      .mocked(fetch)
+      .mock.calls.find((c) => /questions/.test(String(c[0])) && c[1]?.method === "POST")!;
     expect(JSON.parse(String(call[1]?.body))).toEqual({ text: "Data residency?" });
   });
 
   it("stays disabled for whitespace alone", async () => {
-    mockRoutes([{ match: /questions/, body: envelope(null) }]);
+    mockAsk();
 
     render(<ParticipantPanel panel="ask" onClose={vi.fn()} />);
     await userEvent.type(screen.getByRole("textbox"), "    ");
@@ -230,40 +295,21 @@ describe("asking a question", () => {
   });
 
   it("says so when it did not send, and keeps what was typed", async () => {
-    mockRoutes([
-      {
-        match: /questions/,
-        status: 500,
-        body: { success: false, data: null, error: { code: "oops", message: "Could not send" } },
-      },
-    ]);
+    mockAsk(ASKED, {
+      status: 500,
+      body: { success: false, data: null, error: { code: "oops", message: "Could not send" } },
+    });
 
     render(<ParticipantPanel panel="ask" onClose={vi.fn()} />);
     await userEvent.type(screen.getByRole("textbox"), "What about data residency?");
     await userEvent.click(screen.getByRole("button", { name: /send/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/could not send/i);
-    expect(screen.queryByText(/sent to the facilitator/i)).not.toBeInTheDocument();
     expect(screen.getByRole("textbox")).toHaveValue("What about data residency?");
   });
 
-  it("closes itself once the question is away", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    mockRoutes([{ match: /questions/, body: envelope({ id: "q1", status: "open" }) }]);
-    const onClose = vi.fn();
-
-    render(<ParticipantPanel panel="ask" onClose={onClose} />);
-    await userEvent.type(screen.getByRole("textbox"), "Anything?");
-    await userEvent.click(screen.getByRole("button", { name: /send/i }));
-    await screen.findByText(/sent to the facilitator/i);
-    await vi.advanceTimersByTimeAsync(1000);
-
-    expect(onClose).toHaveBeenCalled();
-    vi.useRealTimers();
-  });
-
   it("will not send an empty question", async () => {
-    mockRoutes([{ match: /questions/, body: envelope(null) }]);
+    mockAsk();
 
     render(<ParticipantPanel panel="ask" onClose={vi.fn()} />);
 

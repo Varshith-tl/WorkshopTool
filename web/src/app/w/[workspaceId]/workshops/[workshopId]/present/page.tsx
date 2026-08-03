@@ -26,6 +26,7 @@ import {
   RailLab,
   RailPolls,
   RailQuestions,
+  StageControl,
   type RailTab,
 } from "@/components/PresenterRail";
 import { ErrorNote, cx } from "@/components/ui";
@@ -54,6 +55,7 @@ export default function PresenterPage({
   const [sections, setSections] = useState(1);
   const [index, setIndex] = useState(0);
   const [tab, setTab] = useState<RailTab>("questions");
+  const [stage, setStage] = useState<"presentation" | "analysis">("presentation");
   const [questions, setQuestions] = useState<Question[]>([]);
   const [polls, setPolls] = useState<Poll[]>([]);
   const [exercises, setExercises] = useState<Exercise[]>([]);
@@ -61,18 +63,27 @@ export default function PresenterPage({
 
   useEffect(() => {
     api.get<Workshop>(base).then(setWorkshop).catch(() => {});
-    api
-      .get<WorkshopVersion>(`${base}/versions/live`)
-      .then((v) => api.get<ContentUrl>(`${base}/versions/${v.id}/content-url`))
-      .then((d) => setContentUrl(d.url))
-      .catch((e: ApiError) =>
-        setError(
-          e.status === 404
-            ? "Publish a version before presenting — Versions, then Make live."
-            : e.message,
-        ),
-      );
   }, [base]);
+
+  // The organizer's own document. Never gated — walking into the analysis
+  // ahead of the room is the reason Next and Allow are separate buttons.
+  useEffect(() => {
+    if (!workshop) return;
+    const versionId =
+      stage === "analysis" ? workshop.analysis_version_id : workshop.live_version_id;
+    if (!versionId) {
+      setContentUrl(null);
+      setError("Publish a version before presenting — Versions, then Make live.");
+      return;
+    }
+    api
+      .get<ContentUrl>(`${base}/versions/${versionId}/content-url`)
+      .then((d) => {
+        setContentUrl(d.url);
+        setError(null);
+      })
+      .catch((e: ApiError) => setError(e.message));
+  }, [base, workshop, stage]);
 
   const refresh = useCallback(async () => {
     const [q, p, e] = await Promise.all([
@@ -159,6 +170,15 @@ export default function PresenterPage({
                 would be stuck with Escape as the only exit. It also removes
                 the rail, which is the reason to be on this screen instead of
                 Stage. */}
+            {workshop ? (
+              <StageControl
+                base={base}
+                workshop={workshop}
+                stage={stage}
+                onStage={setStage}
+                onWorkshopChange={setWorkshop}
+              />
+            ) : null}
             <FullscreenButton className="border border-line px-4 py-2.5 text-text-mute hover:text-text-hi" />
             <Link
               href={`/w/${workspaceId}/workshops/${workshopId}/stage`}

@@ -88,6 +88,12 @@ export type Workshop = {
   /** Derived from scheduled_at + duration_minutes. Never sent by the client. */
   scheduled_ends_at: string | null;
   admission: Admission;
+  /** Which version the room is on. `enabled_at` marks every version ever published. */
+  live_version_id: string | null;
+  /** Stage two — the grouped pain points and their economics, once it exists. */
+  analysis_version_id: string | null;
+  /** Whether the room may follow the organizer into stage two. */
+  stage_gate: StageGate;
   /** The server's answer, not ours to compute — status, slot and override in one. */
   open_to_attendees: boolean;
   created_at: string;
@@ -95,6 +101,9 @@ export type Workshop = {
 
 /** Who decides whether attendees get in: the schedule, or the organizer. */
 export type Admission = "scheduled" | "open" | "closed";
+
+/** Whether the room may move from the presentation to the analysis. */
+export type StageGate = "locked" | "allowed";
 
 export type WorkshopVersion = {
   id: string;

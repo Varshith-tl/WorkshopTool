@@ -144,7 +144,12 @@ def test_the_room_does_not_move_until_the_facilitator_publishes(
     assert seen["has_next"] is False, "no Next button for something nobody published"
 
 
-def test_next_appears_once_the_facilitator_publishes(client: TestClient, room) -> None:
+def test_publishing_an_edit_swaps_the_document_without_asking_anyone_to_move(
+    client: TestClient, room
+) -> None:
+    """An edit is a correction to the workshop the room is already in, not a
+    new place to go. It used to raise a Next, which asked the room to press a
+    button to stay exactly where they were."""
     _join(client, room)
     first = client.get(f"{room['base']}/versions", headers=room["headers"]).json()["data"][0]
     client.post(
@@ -156,7 +161,9 @@ def test_next_appears_once_the_facilitator_publishes(client: TestClient, room) -
 
     client.post(f"{room['base']}/versions/{second['id']}/enable", headers=room["headers"])
 
-    assert client.get("/api/v1/session/content-url?ordinal=1").json()["data"]["has_next"] is True
+    seen = client.get("/api/v1/session/content-url").json()["data"]
+    assert seen["ordinal"] == 2, "the room gets the corrected document"
+    assert seen["has_next"] is False, "and is not asked to go anywhere"
 
 
 # --- polls ------------------------------------------------------------------

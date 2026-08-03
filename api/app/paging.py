@@ -50,10 +50,22 @@ class Page:
             uuid.UUID | None,
             Query(description="The id of that same row, to break ties on created_at."),
         ] = None,
+        after: Annotated[
+            datetime | None,
+            Query(
+                description="Rows newer than this — for lists read oldest first.",
+            ),
+        ] = None,
+        after_id: Annotated[
+            uuid.UUID | None,
+            Query(description="The id of that same row, to break ties on created_at."),
+        ] = None,
     ) -> None:
         self.limit = limit
         self.before = before
         self.before_id = before_id
+        self.after = after
+        self.after_id = after_id
 
     def apply(self, statement: Select[Any], model: Any, session: Session) -> Select[Any]:
         """Newest first, capped, and starting after the caller's cursor.
@@ -78,6 +90,25 @@ class Page:
                 older = or_(older, same_moment)
             statement = statement.where(older)
         return statement.order_by(model.created_at.desc(), model.id.desc()).limit(self.limit)
+
+    def apply_oldest_first(
+        self, statement: Select[Any], model: Any, session: Session
+    ) -> Select[Any]:
+        """The same walk, in the other direction — for lists read front to back.
+
+        Questions are answered first-asked-first, so the first page has to be
+        the oldest rows, not the newest. The comparison and the ORDER BY flip
+        together: reversing only one of them either repeats the first page
+        forever or skips everything after it.
+        """
+        if self.after is not None:
+            cursor = self._as_stored(self.after, session)
+            newer = model.created_at > cursor
+            if self.after_id is not None:
+                same_moment = and_(model.created_at == cursor, model.id > self.after_id)
+                newer = or_(newer, same_moment)
+            statement = statement.where(newer)
+        return statement.order_by(model.created_at.asc(), model.id.asc()).limit(self.limit)
 
     @staticmethod
     def _as_stored(moment: datetime, session: Session) -> datetime:

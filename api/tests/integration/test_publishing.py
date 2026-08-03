@@ -117,6 +117,54 @@ def test_publishing_the_edit_is_what_moves_the_room_on(client: TestClient, ctx) 
     assert seen["ordinal"] == 2
 
 
+def test_reverting_to_an_earlier_version_takes_the_room_back(client: TestClient, ctx) -> None:
+    """The organizer publishes a bad edit and wants the previous one back.
+
+    This used to report success and change nothing: the room was served
+    whichever enabled version had the highest ordinal, so once v2 was enabled
+    v1 could never be reached again. A revert that silently fails mid-session
+    is worse than no revert at all.
+    """
+    client.post(f"{ctx['base']}/experience/generate", headers=ctx["headers"])
+    first = _versions(client, ctx)[0]
+    _join(client, ctx)
+    client.post(
+        f"{ctx['base']}/edit",
+        json={"instruction": "shorten it", "version_id": first["id"]},
+        headers=ctx["headers"],
+    )
+    second = _versions(client, ctx)[1]
+    client.post(f"{ctx['base']}/versions/{second['id']}/enable", headers=ctx["headers"])
+
+    client.post(f"{ctx['base']}/versions/{first['id']}/enable", headers=ctx["headers"])
+
+    seen = client.get("/api/v1/session/content-url").json()["data"]
+    assert seen["ordinal"] == 1, "the room is back on the version the organizer chose"
+    assert seen["has_next"] is False, "there is nothing ahead of where the room is"
+
+
+def test_the_facilitator_and_the_room_agree_on_what_is_live(
+    client: TestClient, ctx
+) -> None:
+    """Two ways of asking 'what is live' must not answer differently."""
+    client.post(f"{ctx['base']}/experience/generate", headers=ctx["headers"])
+    first = _versions(client, ctx)[0]
+    _join(client, ctx)
+    client.post(
+        f"{ctx['base']}/edit",
+        json={"instruction": "shorten it", "version_id": first["id"]},
+        headers=ctx["headers"],
+    )
+    second = _versions(client, ctx)[1]
+    client.post(f"{ctx['base']}/versions/{second['id']}/enable", headers=ctx["headers"])
+    client.post(f"{ctx['base']}/versions/{first['id']}/enable", headers=ctx["headers"])
+
+    live = client.get(f"{ctx['base']}/versions/live", headers=ctx["headers"]).json()["data"]
+    seen = client.get("/api/v1/session/content-url").json()["data"]
+
+    assert live["ordinal"] == seen["ordinal"] == 1
+
+
 def test_a_hand_created_version_is_published_when_it_is_the_first(
     client: TestClient, ctx
 ) -> None:

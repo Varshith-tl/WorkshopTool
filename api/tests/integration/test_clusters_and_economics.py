@@ -237,17 +237,16 @@ def test_the_calculator_travels_inside_the_document(client: TestClient, room) ->
     assert "annual_saving" in html or "annualSaving" in html, "the numbers travel with it"
 
 
-def test_the_room_sees_it_once_it_is_published(client: TestClient, room) -> None:
+def test_the_room_sees_it_once_the_organizer_opens_it(client: TestClient, room) -> None:
     _a_room_that_has_spoken(client, room)
     _group(client, room)
     client.post(f"{room['base']}/experience/opportunities", headers=room["headers"])
     versions = client.get(f"{room['base']}/versions", headers=room["headers"]).json()["data"]
+    client.post(f"{room['base']}/versions/{versions[-1]['id']}/enable", headers=room["headers"])
 
-    client.post(
-        f"{room['base']}/versions/{versions[-1]['id']}/enable", headers=room["headers"]
-    )
+    client.put(f"{room['base']}/stage-gate", json={"gate": "allowed"}, headers=room["headers"])
 
-    seen = client.get("/api/v1/session/content-url").json()["data"]
+    seen = client.get("/api/v1/session/content-url?stage=analysis").json()["data"]
     assert seen["kind"] == "executive"
 
 

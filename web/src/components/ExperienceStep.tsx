@@ -224,7 +224,7 @@ export function ExperienceStep({
           anything. The first version publishes itself, so this only shows if
           someone has since unpublished — but "attendees can join" must never
           be the only thing on screen when there is nothing for them to see. */}
-      {live && versions.length > 0 && !versions.some((v) => v.enabled_at) ? (
+      {live && versions.length > 0 && !workshop.live_version_id ? (
         <p role="alert" className="meta mt-6 border-l-2 border-signal pl-3 text-signal-ink">
           No version is published, so attendees who join see an empty room. Open Versions and
           make one live.
@@ -267,6 +267,7 @@ export function ExperienceStep({
         <VersionsDialog
           versions={versions}
           selectedId={selectedId}
+          liveVersionId={workshop.live_version_id}
           onClose={() => setVersionsOpen(false)}
           onSelect={(id) => {
             setSelectedId(id);
@@ -285,9 +286,12 @@ export function ExperienceStep({
   );
 }
 
-function VersionsDialog({
+export function VersionsDialog({
   versions,
   selectedId,
+  // Which version the room is on. NOT `enabled_at` — that marks every version
+  // that was ever published, so after a revert more than one carries it.
+  liveVersionId,
   onClose,
   onSelect,
   onMakeLive,
@@ -295,6 +299,7 @@ function VersionsDialog({
 }: {
   versions: WorkshopVersion[];
   selectedId: string | null;
+  liveVersionId: string | null;
   onClose: () => void;
   onSelect: (id: string) => void;
   onMakeLive: (id: string) => void;
@@ -334,7 +339,7 @@ function VersionsDialog({
                 <div>
                   <p className="display-3 text-text-hi">
                     v{version.ordinal}
-                    {version.enabled_at ? (
+                    {version.id === liveVersionId ? (
                       <span className="meta ml-3 uppercase text-telemetry">live</span>
                     ) : null}
                     {version.id === selectedId ? (
@@ -352,7 +357,7 @@ function VersionsDialog({
                   >
                     Preview
                   </button>
-                  {version.enabled_at ? null : (
+                  {version.id === liveVersionId ? null : (
                     <button
                       onClick={() => onMakeLive(version.id)}
                       disabled={busy}

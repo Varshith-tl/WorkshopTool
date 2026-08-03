@@ -16,7 +16,15 @@
 
 import { useState } from "react";
 import { Button, ErrorNote, cx, inputStyles } from "@/components/ui";
-import { LAB_SURFACES, type Exercise, type Poll, type Question, api } from "@/lib/api";
+import {
+  ApiError,
+  LAB_SURFACES,
+  type Exercise,
+  type Poll,
+  type Question,
+  type Workshop,
+  api,
+} from "@/lib/api";
 
 export type RailTab = "questions" | "polls" | "lab";
 
@@ -331,6 +339,84 @@ export function RailLab({
         </Button>
         {error ? <ErrorNote>{error}</ErrorNote> : null}
       </div>
+    </div>
+  );
+}
+
+// --- the stage gate ---------------------------------------------------------
+
+/**
+ * Next, and Allow.
+ *
+ * Two buttons rather than one, because they are two decisions. The organizer
+ * walks into the analysis first — to see what the room is about to see, and to
+ * have the first number on screen before anyone asks about it. Allow is the
+ * separate act of letting the room follow.
+ *
+ * Collapsing them into a single "publish" was the old behaviour, and it meant
+ * the organizer could never be a step ahead of the room.
+ */
+export function StageControl({
+  base,
+  workshop,
+  stage,
+  onStage,
+  onWorkshopChange,
+}: {
+  base: string;
+  workshop: Workshop;
+  stage: "presentation" | "analysis";
+  onStage: (stage: "presentation" | "analysis") => void;
+  onWorkshopChange: (workshop: Workshop) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Nothing to move to. Saying so belongs in the console, where it is built —
+  // a disabled button here would just be a question with no answer on it.
+  if (!workshop.analysis_version_id) return null;
+
+  const allowed = workshop.stage_gate === "allowed";
+
+  async function setGate(gate: "locked" | "allowed") {
+    setBusy(true);
+    setError(null);
+    try {
+      onWorkshopChange(await api.put<Workshop>(`${base}/stage-gate`, { gate }));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "That did not work.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-5">
+      {allowed ? (
+        <span className="meta uppercase text-telemetry">Room can follow</span>
+      ) : null}
+
+      <button
+        onClick={() => onStage(stage === "analysis" ? "presentation" : "analysis")}
+        className="meta border border-line px-4 py-2.5 uppercase tracking-[0.14em] text-text-lo hover:text-text-hi"
+      >
+        {stage === "analysis" ? "← Presentation" : "Next →"}
+      </button>
+
+      <button
+        onClick={() => setGate(allowed ? "locked" : "allowed")}
+        disabled={busy}
+        className={cx(
+          "meta border px-4 py-2.5 uppercase tracking-[0.14em]",
+          allowed
+            ? "border-line text-text-mute hover:text-text-hi"
+            : "border-signal bg-signal text-white hover:bg-signal-deep",
+        )}
+      >
+        {allowed ? "Hold the room" : "Allow"}
+      </button>
+
+      {error ? <ErrorNote>{error}</ErrorNote> : null}
     </div>
   );
 }

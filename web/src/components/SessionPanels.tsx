@@ -14,6 +14,7 @@ import {
   type Exercise,
   type Opportunity,
   type Poll,
+  type Question,
   api,
 } from "@/lib/api";
 import { Button, ErrorNote, Field, Kicker, cx, inputStyles } from "@/components/ui";
@@ -159,11 +160,32 @@ function chosenLabel(optionId: string | undefined, poll: Poll) {
 
 // --- ask --------------------------------------------------------------------
 
+/**
+ * The room's queue, and a box to add to it.
+ *
+ * This was write-only: you asked, saw "sent to the facilitator", and the panel
+ * closed itself. Nobody could tell whether a question had already been asked,
+ * so the same one arrived four times. It is answered first-asked-first, so the
+ * list reads top to bottom.
+ */
 function AskPanel({ onDone }: { onDone: () => void }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState(false);
+  const [justAsked, setJustAsked] = useState(false);
+  const [asked, setAsked] = useState<Question[] | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setAsked(await api.get<Question[]>("/api/v1/session/questions"));
+    } catch {
+      /* the form still works; an empty queue is not worth an error banner */
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -172,9 +194,9 @@ function AskPanel({ onDone }: { onDone: () => void }) {
     setError(null);
     try {
       await api.post("/api/v1/questions", { text: text.trim() });
-      setSent(true);
       setText("");
-      setTimeout(onDone, 900);
+      setJustAsked(true);
+      await load();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Could not send that.");
     } finally {
@@ -182,26 +204,65 @@ function AskPanel({ onDone }: { onDone: () => void }) {
     }
   }
 
-  if (sent) {
-    return <p className="display-3 text-telemetry">Sent to the facilitator.</p>;
-  }
-
   return (
-    <form onSubmit={submit}>
-      <Field label="Your question" hint="The facilitator sees it immediately.">
-        <textarea
-          className={`${inputStyles} min-h-[110px] resize-none`}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="How would this handle data residency?"
-          autoFocus
-        />
-      </Field>
-      <Button type="submit" className="mt-8" disabled={busy || !text.trim()}>
-        {busy ? "Sending…" : "Send →"}
-      </Button>
-      {error ? <ErrorNote>{error}</ErrorNote> : null}
-    </form>
+    <div>
+      <form onSubmit={submit}>
+        <Field label="Your question" hint="Everyone in the room sees it, and the facilitator.">
+          <textarea
+            className={`${inputStyles} min-h-[110px] resize-none`}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="How would this handle data residency?"
+            autoFocus
+          />
+        </Field>
+        <div className="mt-8 flex flex-wrap items-center gap-6">
+          <Button type="submit" disabled={busy || !text.trim()}>
+            {busy ? "Sending…" : "Send →"}
+          </Button>
+          {justAsked ? (
+            <p className="meta uppercase text-telemetry">Asked</p>
+          ) : null}
+        </div>
+        {error ? <ErrorNote>{error}</ErrorNote> : null}
+      </form>
+
+      <div className="mt-12 border-t border-line pt-8">
+        <Kicker>Asked so far</Kicker>
+        {asked !== null && asked.length === 0 ? (
+          <p className="measure-lede mt-4 text-text-mute">
+            No questions yet. Yours would be the first.
+          </p>
+        ) : (
+          <ul className="mt-4">
+            {(asked ?? []).map((question) => (
+              <li key={question.id} className="border-b border-line py-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-3">
+                  <p
+                    className={cx(
+                      "measure text-[15px]",
+                      question.status === "open" ? "text-text-hi" : "text-text-mute",
+                    )}
+                  >
+                    {question.text}
+                  </p>
+                  {question.status === "answered" ? (
+                    <span className="meta shrink-0 uppercase text-telemetry">Answered</span>
+                  ) : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <button
+        onClick={onDone}
+        className="meta mt-8 uppercase text-text-mute hover:text-signal"
+      >
+        Back to the workshop →
+      </button>
+    </div>
   );
 }
 

@@ -82,6 +82,15 @@ class AdmissionUpdate(BaseModel):
     admission: Admission
 
 
+# Whether the room may move from the presentation to the analysis. The
+# organizer walks in first; `allowed` is them saying the room can follow.
+StageGate = Literal["locked", "allowed"]
+
+
+class StageGateUpdate(BaseModel):
+    gate: StageGate
+
+
 class WorkshopOut(ORMModel):
     id: uuid.UUID
     workspace_id: uuid.UUID
@@ -94,6 +103,12 @@ class WorkshopOut(ORMModel):
     # keep in step with the first.
     scheduled_ends_at: datetime | None = None
     admission: str
+    # Which version the room is on. `enabled_at` only records that a version was
+    # published at some point — after a revert, several carry it.
+    live_version_id: uuid.UUID | None = None
+    # Stage two, and whether the room may reach it yet.
+    analysis_version_id: uuid.UUID | None = None
+    stage_gate: str = "locked"
     open_to_attendees: bool = False
     access_expires_at: datetime | None
     origin: str

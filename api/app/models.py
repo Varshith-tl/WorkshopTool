@@ -117,6 +117,38 @@ class Workshop(Base):
     access_expires_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # Which document the room is looking at. Stored, not inferred: "the enabled
+    # version with the highest ordinal" cannot express going back, so enabling
+    # an earlier version reported success and moved nobody.
+    #
+    # use_alter because workshop_versions points back at workshops — Postgres
+    # has to create one table before the other, so this FK is added afterwards.
+    live_version_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey(
+            "workshop_versions.id",
+            ondelete="SET NULL",
+            use_alter=True,
+            name="fk_workshops_live_version",
+        ),
+        nullable=True,
+    )
+    # Stage two: the grouped pain points and their economics. Kept apart from
+    # the presentation so that publishing it does not drag the room into it,
+    # and so that someone joining late still lands on the workshop itself.
+    analysis_version_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey(
+            "workshop_versions.id",
+            ondelete="SET NULL",
+            use_alter=True,
+            name="fk_workshops_analysis_version",
+        ),
+        nullable=True,
+    )
+    # Whether the room may move to stage two yet. The organizer walks in first;
+    # `allowed` is them saying the room can follow.
+    stage_gate: Mapped[str] = mapped_column(
+        String(16), default="locked", server_default="locked"
+    )
     created_at: Mapped[datetime] = _created_at()
 
     @property

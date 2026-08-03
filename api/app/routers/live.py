@@ -236,13 +236,44 @@ def ask_question(  # type: ignore[no-untyped-def]
     return ok(QuestionOut.model_validate(question), status_code=201)
 
 
+@participant.get("/session/questions")
+def session_questions(  # type: ignore[no-untyped-def]
+    participant_: CurrentParticipant, session: SessionDep, page: PageDep
+):
+    """What the room has asked, oldest first.
+
+    Q&A was write-only for attendees: you could ask and never see it land, so
+    the same question arrived four times. Dismissed questions are withheld —
+    the facilitator ruled them out, and showing them anyway would make
+    dismissing one mean nothing. They stay on the facilitator's own list.
+    """
+    questions = session.scalars(
+        page.apply_oldest_first(
+            select(Question).where(
+                Question.workshop_id == participant_.workshop_id,
+                Question.status != "dismissed",
+            ),
+            Question,
+            session,
+        )
+    ).all()
+    return ok([QuestionOut.model_validate(q) for q in questions])
+
+
 @facilitator.get("/questions")
 def list_questions(  # type: ignore[no-untyped-def]
     workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep, page: PageDep
 ):
+    """Every question, in the order it was asked.
+
+    First submitted, first served — the one list in the product that is not
+    newest-first, because a queue answered from the back is not a queue.
+    """
     workshop = _resolve_workshop(session, workspace, workshop_id)
     questions = session.scalars(
-        page.apply(select(Question).where(Question.workshop_id == workshop.id), Question, session)
+        page.apply_oldest_first(
+            select(Question).where(Question.workshop_id == workshop.id), Question, session
+        )
     ).all()
     return ok([QuestionOut.model_validate(q) for q in questions])
 

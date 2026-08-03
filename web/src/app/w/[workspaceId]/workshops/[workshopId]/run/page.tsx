@@ -60,7 +60,9 @@ export default function RunConsole({
   // The two lists that grow with the room. Everything else is bounded by what
   // the facilitator authored, so it loads whole.
   const contributions = usePagedList<PainPoint>(`${base}/pain-points`);
-  const asked = usePagedList<Question>(`${base}/questions`);
+  // First asked, first served — the queue reads top to bottom, so Load more
+  // walks forward rather than back.
+  const asked = usePagedList<Question>(`${base}/questions`, { oldestFirst: true });
   const questions = asked.items;
   // Pulled out so the dependency array below names them — the hook objects are
   // new each render, the callbacks inside them are not.

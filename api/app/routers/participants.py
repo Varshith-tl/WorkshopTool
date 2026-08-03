@@ -4,6 +4,8 @@ Participants never see a workspace id and never send one. Everything is derived
 from the workshop their signed cookie is scoped to.
 """
 
+from typing import Annotated, Literal
+
 from fastapi import APIRouter, Query, Response
 from sqlalchemy import select
 
@@ -13,6 +15,7 @@ from app.models import PainPoint, Participant, Workshop, WorkshopVersion
 from app.paging import PageDep
 from app.realtime import get_bus
 from app.schemas import JoinRequest, PainPointCreate, PainPointOut, ParticipantOut
+from app.services.versions import analysis_version, live_version
 
 router = APIRouter(prefix="/api/v1")
 
@@ -92,36 +95,54 @@ def my_pain_points(  # type: ignore[no-untyped-def]
     return ok([PainPointOut.model_validate(p) for p in points])
 
 
+Stage = Literal["presentation", "analysis"]
+# Annotated rather than a Query() default, so it is not a call in a default arg.
+StageParam = Annotated[Stage, Query(description="Which part of the workshop.")]
+
+
+def _stage_document(  # type: ignore[no-untyped-def]
+    session, participant: Participant, stage: Stage
+) -> tuple[WorkshopVersion, bool]:
+    """The document for one stage, and whether there is a stage after it.
+
+    Named by the workshop rather than inferred from the highest enabled
+    ordinal. Inferring it meant three things went wrong at once: enabling an
+    earlier version could not take the room back, publishing the analysis
+    dragged everyone into it, and anyone joining afterwards landed in the
+    analysis without ever seeing the workshop.
+    """
+    workshop = session.get(Workshop, participant.workshop_id)
+    if workshop is None:
+        raise NotFound("The facilitator has not published anything yet")
+
+    analysis = analysis_version(session, workshop)
+    allowed = workshop.stage_gate == "allowed" and analysis is not None
+
+    if stage == "analysis":
+        if not allowed:
+            raise Conflict("stage_locked", "The facilitator has not opened this part yet")
+        return analysis, False  # type: ignore[return-value]
+
+    presentation = live_version(session, workshop)
+    if presentation is None:
+        raise NotFound("The facilitator has not published anything yet")
+    return presentation, allowed
+
+
 @router.get("/session/document")
 def session_document(  # type: ignore[no-untyped-def]
     participant: CurrentParticipant,
     session: SessionDep,
-    ordinal: int | None = Query(None, ge=1),
+    stage: StageParam = "presentation",
 ):
-    """The currently enabled document for this participant's workshop.
-
-    "Next" in the participant UI is simply: a later enabled version exists.
-    """
-    version = session.scalar(
-        select(WorkshopVersion)
-        .where(
-            WorkshopVersion.workshop_id == participant.workshop_id,
-            WorkshopVersion.enabled_at.is_not(None),
-        )
-        .order_by(WorkshopVersion.ordinal.desc())
-        .limit(1)
-    )
-    if version is None:
-        raise NotFound("The facilitator has not published anything yet")
-
-    # "Next" is simply: an enabled version later than the one you are looking at.
-    current = ordinal if ordinal is not None else version.ordinal
+    """The document for the stage this participant is on."""
+    version, has_next = _stage_document(session, participant, stage)
     return ok(
         {
             "html": version.html,
             "ordinal": version.ordinal,
             "kind": version.kind,
-            "has_next": version.ordinal > current,
+            "has_next": has_next,
         }
     )
 
@@ -130,9 +151,9 @@ def session_document(  # type: ignore[no-untyped-def]
 def session_content_url(  # type: ignore[no-untyped-def]
     participant: CurrentParticipant,
     session: SessionDep,
-    ordinal: int | None = Query(None, ge=1),
+    stage: StageParam = "presentation",
 ):
-    """The live document as a content-host URL, plus whether a later one exists.
+    """The document as a content-host URL, plus whether the room may move on.
 
     Participants never receive raw HTML: the document is rendered from the
     content host, on its own origin, exactly as it is for facilitators.
@@ -140,19 +161,7 @@ def session_content_url(  # type: ignore[no-untyped-def]
     from app.config import get_settings
     from app.services.content_tokens import DEFAULT_TTL_SECONDS, sign_content_token
 
-    version = session.scalar(
-        select(WorkshopVersion)
-        .where(
-            WorkshopVersion.workshop_id == participant.workshop_id,
-            WorkshopVersion.enabled_at.is_not(None),
-        )
-        .order_by(WorkshopVersion.ordinal.desc())
-        .limit(1)
-    )
-    if version is None:
-        raise NotFound("The facilitator has not published anything yet")
-
-    current = ordinal if ordinal is not None else version.ordinal
+    version, has_next = _stage_document(session, participant, stage)
     origin = get_settings().content_origin.rstrip("/")
     token = sign_content_token(str(version.id))
     return ok(
@@ -161,6 +170,6 @@ def session_content_url(  # type: ignore[no-untyped-def]
             "expires_in": DEFAULT_TTL_SECONDS,
             "ordinal": version.ordinal,
             "kind": version.kind,
-            "has_next": version.ordinal > current,
+            "has_next": has_next,
         }
     )
