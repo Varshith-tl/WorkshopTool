@@ -34,7 +34,12 @@ from app.schemas import (
     ScoreSubmission,
 )
 from app.services.economics import with_overrides
-from app.services.opportunities import assumptions_of, economics_payload
+from app.services.opportunities import (
+    assumptions_of,
+    economics_payload,
+    explainer_for,
+    ranking_for,
+)
 
 facilitator = APIRouter(prefix="/api/v1/workspaces/{workspace_id}/workshops/{workshop_id}")
 participant = APIRouter(prefix="/api/v1")
@@ -238,20 +243,53 @@ def _score_summary(session, opportunity: Opportunity) -> dict:  # type: ignore[n
     return {"score": None, "score_source": None, "participant_count": 0}
 
 
-def _opportunity_payload(session, opportunity: Opportunity) -> dict:  # type: ignore[no-untyped-def]
-    contributions = session.scalar(
-        select(func.count(PainPoint.id)).where(PainPoint.opportunity_id == opportunity.id)
-    )
-    return {
+def _opportunity_payload(  # type: ignore[no-untyped-def]
+    session, opportunity: Opportunity, *, with_submissions: bool = False
+) -> dict:
+    """One theme as the room sees it — Technical spec 8.2.
+
+    Priority, importance and the explainer are derived here rather than stored,
+    for the same reason the economics are: a stored score outlives the
+    assumption it came from, and then contradicts the figure beside it.
+
+    `member_submissions` is the traceability the spec requires — without it a
+    grouping cannot be disputed in the room and a proposal built on it cannot
+    be defended. It rides on the detail route only; the list is read forty
+    themes at a time on a projector.
+    """
+    contributions = session.scalars(
+        select(PainPoint)
+        .where(PainPoint.opportunity_id == opportunity.id)
+        .order_by(PainPoint.created_at)
+    ).all()
+    ranking = ranking_for(opportunity)
+
+    payload = {
         "id": opportunity.id,
         "title": opportunity.title,
         "summary": opportunity.summary,
         "voices": opportunity.voices,
-        "contribution_count": contributions or 0,
+        "contribution_count": len(contributions),
         "economics": economics_payload(opportunity),
+        # None rather than 0 when there is nothing to score. Zero reads as
+        # "we looked at this and it is worthless".
+        "priority_score": ranking.priority if ranking else None,
+        "importance_score": ranking.importance if ranking else None,
+        "explainer": explainer_for(opportunity),
         "created_at": opportunity.created_at,
         **_score_summary(session, opportunity),
     }
+    if with_submissions:
+        payload["member_submissions"] = [
+            {
+                "id": point.id,
+                "text": point.text,
+                "category": point.category,
+                "created_at": point.created_at,
+            }
+            for point in contributions
+        ]
+    return payload
 
 
 @facilitator.put("/opportunities/{opportunity_id}/economics")
@@ -327,11 +365,18 @@ def list_opportunities(  # type: ignore[no-untyped-def]
         .limit(MAX_LIMIT)
     ).all()
     payloads = [_opportunity_payload(session, o) for o in rows]
-    # Scored first, best first. Before anyone has scored, the room's own weight
-    # decides: what most people raised is what they should look at first, and
-    # alphabetical order says nothing about anything.
+    # Scored by the room first, best first — a room that has scored has said
+    # something no model knows. Below that, priority: what matters, tempered by
+    # what could actually be built. Voices break the tie, and alphabetical
+    # order says nothing about anything.
     payloads.sort(
-        key=lambda p: (p["score"] is None, -(p["score"] or 0), -p["voices"], p["title"])
+        key=lambda p: (
+            p["score"] is None,
+            -(p["score"] or 0),
+            -(p["priority_score"] or 0),
+            -p["voices"],
+            p["title"],
+        )
     )
     return ok(payloads[: page.limit])
 
@@ -356,7 +401,7 @@ def get_opportunity(  # type: ignore[no-untyped-def]
     session: SessionDep,
 ):
     opportunity = _resolve_opportunity(session, workspace, workshop_id, opportunity_id)
-    return ok(_opportunity_payload(session, opportunity))
+    return ok(_opportunity_payload(session, opportunity, with_submissions=True))
 
 
 def _replace_scores(  # type: ignore[no-untyped-def]

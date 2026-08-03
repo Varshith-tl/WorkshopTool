@@ -269,3 +269,168 @@ def test_before_anyone_scores_the_loudest_theme_leads(client: TestClient, room) 
 
     themes = _themes(client, room)
     assert [t["voices"] for t in themes] == sorted((t["voices"] for t in themes), reverse=True)
+
+
+# --- the grouping agent's contract ------------------------------------------
+
+
+def test_every_theme_is_ranked_by_priority_and_importance(client: TestClient, room) -> None:
+    """Spec 8.2. The bar chart ranks on these, so they have to be there."""
+    _a_room_that_has_spoken(client, room)
+
+    _group(client, room)
+
+    for theme in _themes(client, room):
+        assert 0 <= theme["priority_score"] <= 100
+        assert 0 <= theme["importance_score"] <= 100
+
+
+def test_themes_arrive_ranked_rather_than_needing_sorting(client: TestClient, room) -> None:
+    _a_room_that_has_spoken(client, room)
+
+    _group(client, room)
+
+    scores = [t["priority_score"] for t in _themes(client, room)]
+    assert scores == sorted(scores, reverse=True)
+
+
+def test_every_theme_carries_an_explainer(client: TestClient, room) -> None:
+    _a_room_that_has_spoken(client, room)
+
+    _group(client, room)
+
+    for theme in _themes(client, room):
+        assert theme["explainer"], "a bar with no explanation is a number nobody can use"
+        assert "assumption" in theme["explainer"].lower()
+
+
+def test_a_theme_can_be_traced_back_to_what_people_actually_said(
+    client: TestClient, room
+) -> None:
+    """Spec 8.2 calls traceability a requirement. Without it a grouping cannot
+    be disputed, and a proposal built on it cannot be defended."""
+    _a_room_that_has_spoken(client, room)
+    _group(client, room)
+    theme = _themes(client, room)[0]
+
+    detail = client.get(
+        f"{room['base']}/opportunities/{theme['id']}", headers=room["headers"]
+    ).json()["data"]
+
+    assert len(detail["member_submissions"]) == theme["contribution_count"]
+    assert all(s["text"] for s in detail["member_submissions"])
+
+
+def test_a_contribution_says_which_theme_took_it(client: TestClient, room) -> None:
+    _a_room_that_has_spoken(client, room)
+    _group(client, room)
+    themes = {t["id"] for t in _themes(client, room)}
+
+    points = client.get(f"{room['base']}/pain-points", headers=room["headers"]).json()["data"]
+
+    assert all(p["opportunity_id"] in themes for p in points)
+
+
+def test_an_ungrouped_contribution_belongs_to_no_theme(client: TestClient, room) -> None:
+    _a_room_that_has_spoken(client, room)
+
+    points = client.get(f"{room['base']}/pain-points", headers=room["headers"]).json()["data"]
+
+    assert all(p["opportunity_id"] is None for p in points)
+
+
+def test_correcting_an_assumption_moves_the_scores_with_it(client: TestClient, room) -> None:
+    """The scores are derived, not stored, so they cannot drift away from the
+    numbers they claim to come from."""
+    _a_room_that_has_spoken(client, room)
+    _group(client, room)
+    theme = _themes(client, room)[0]
+    before = theme["importance_score"]
+
+    client.put(
+        f"{room['base']}/opportunities/{theme['id']}/economics",
+        json={"hourly_cost": 500},
+        headers=room["headers"],
+    )
+
+    after = next(t for t in _themes(client, room) if t["id"] == theme["id"])
+    assert after["importance_score"] > before
+
+
+def test_a_theme_with_no_economics_is_not_ranked_at_all(client: TestClient, room) -> None:
+    """A hand-added opportunity has no assumptions behind it. A score of zero
+    would read as "we looked and it is worthless"."""
+    created = client.post(
+        f"{room['base']}/opportunities",
+        json={"title": "Something the facilitator noticed"},
+        headers=room["headers"],
+    ).json()["data"]
+
+    assert created["priority_score"] is None
+    assert created["importance_score"] is None
+    assert created["explainer"] is None
+
+
+# --- the visualisation ------------------------------------------------------
+
+
+def _analysis_html(client: TestClient, room) -> str:  # type: ignore[no-untyped-def]
+    client.post(f"{room['base']}/experience/opportunities", headers=room["headers"])
+    versions = client.get(f"{room['base']}/versions", headers=room["headers"]).json()["data"]
+    executive = next(v for v in versions if v["kind"] == "executive")
+    return client.get(
+        f"{room['base']}/versions/{executive['id']}/html", headers=room["headers"]
+    ).json()["data"]["html"]
+
+
+def test_the_themes_are_drawn_as_a_ranked_chart(client: TestClient, room) -> None:
+    """Spec 8.1 asks for the groups shown visually and ranked, not listed."""
+    _a_room_that_has_spoken(client, room)
+    _group(client, room)
+
+    html = _analysis_html(client, room)
+
+    assert 'role="img"' in html or "data-bar" in html, "the ranking has to be visible"
+    assert "%" in html, "bars are sized, not just labelled"
+
+
+def test_the_chart_carries_both_scores(client: TestClient, room) -> None:
+    _a_room_that_has_spoken(client, room)
+    _group(client, room)
+
+    html = _analysis_html(client, room)
+
+    assert "Priority" in html
+    assert "Importance" in html
+
+
+def test_the_explainer_is_in_the_document(client: TestClient, room) -> None:
+    """The calculator without the sentence is a number nobody can restate."""
+    _a_room_that_has_spoken(client, room)
+    _group(client, room)
+
+    html = _analysis_html(client, room)
+
+    assert "assumptions are the part worth arguing with" in html
+
+
+def test_the_bars_are_ordered_by_priority(client: TestClient, room) -> None:
+    _a_room_that_has_spoken(client, room)
+    _group(client, room)
+    themes = _themes(client, room)
+
+    html = _analysis_html(client, room)
+
+    positions = [html.index(t["title"][:30]) for t in themes]
+    assert positions == sorted(positions), "the document disagrees with the ranking"
+
+
+def test_a_contribution_cannot_break_out_of_the_document(client: TestClient, room) -> None:
+    """Everything on this page came from a text box in a room. It is untrusted
+    input that gets baked into a script tag."""
+    _say(client, room, 'Reports </script><script>alert("x")</script> take days', "mal")
+    _group(client, room)
+
+    html = _analysis_html(client, room)
+
+    assert "</script><script>alert" not in html

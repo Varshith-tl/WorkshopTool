@@ -11,6 +11,7 @@ from typing import Any
 
 from app.models import EconomicsModel, Opportunity
 from app.services.economics import Assumptions, Economics, model
+from app.services.ranking import Ranking, explain, rank
 
 
 def assumptions_of(stored: EconomicsModel) -> Assumptions:
@@ -27,6 +28,24 @@ def assumptions_of(stored: EconomicsModel) -> Assumptions:
 def economics_for(opportunity: Opportunity) -> Economics | None:
     stored = opportunity.economics
     return model(assumptions_of(stored)) if stored else None
+
+
+def ranking_for(opportunity: Opportunity) -> Ranking | None:
+    """Priority and importance, derived rather than stored — same rule as the
+    economics. A stored score outlives the assumption it was calculated from
+    and starts contradicting the figure printed next to it."""
+    economics = economics_for(opportunity)
+    return rank(voices=opportunity.voices, economics=economics) if economics else None
+
+
+def explainer_for(opportunity: Opportunity) -> str | None:
+    """The sentence a facilitator says standing next to the bar."""
+    economics = economics_for(opportunity)
+    if economics is None:
+        return None
+    return explain(
+        title=opportunity.title, voices=opportunity.voices, economics=economics
+    )
 
 
 def economics_payload(opportunity: Opportunity) -> dict[str, Any] | None:

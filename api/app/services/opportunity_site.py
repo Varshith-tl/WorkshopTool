@@ -1,4 +1,4 @@
-"""The second website: what the room said, grouped, with a number on it.
+"""Stage two: what the room said, ranked, with a number on each one.
 
 The document is served from the content host under `connect-src 'none'` inside
 a sandbox with no `allow-same-origin`. It therefore cannot fetch anything —
@@ -10,6 +10,12 @@ Recalculating in the browser rather than printing fixed figures is deliberate.
 The room asks "what if it were three hours, not four" and the answer should
 change in front of them — a slide cannot do that, and it is the whole argument
 for the workshop being a website.
+
+The layout follows the spec: the groups are a ranked chart, and selecting one
+reveals its explainer and calculator BELOW the chart. Bars are sized by
+importance — how much this matters — and ordered by priority, which is what to
+do about it first. Those are different questions, so the page shows both rather
+than sizing and sorting on one number and implying they are the same.
 
 The formula here mirrors services/economics.py. That duplication is real and
 worth naming: one copy runs on the server for the API and the proposal, one
@@ -26,42 +32,50 @@ from app.services.economics import Economics
 _STYLE = """
   :root { --signal:#E00917;
           --surface:#0A0E16; --surface-2:#0F141E; --line:rgba(255,255,255,.09);
-          --hi:#EBEEF3; --lo:#8A96A6; --mute:#5E6A7A; --good:#39B98A; }
+          --hi:#EBEEF3; --lo:#8A96A6; --mute:#5E6A7A; --good:#39B98A;
+          --bar:rgba(255,255,255,.08); }
   @media (prefers-color-scheme: light) {
     :root { --surface:#F2F3F1; --surface-2:#FBFBFA; --line:rgba(10,14,22,.10);
-            --hi:#11161E; --lo:#525C69; --mute:#8A929C; }
+            --hi:#11161E; --lo:#525C69; --mute:#8A929C; --bar:rgba(10,14,22,.06); }
   }
   [data-theme="dark"] { --surface:#0A0E16; --surface-2:#0F141E; --line:rgba(255,255,255,.09);
-                        --hi:#EBEEF3; --lo:#8A96A6; --mute:#5E6A7A; }
+                        --hi:#EBEEF3; --lo:#8A96A6; --mute:#5E6A7A; --bar:rgba(255,255,255,.08); }
   [data-theme="light"] { --surface:#F2F3F1; --surface-2:#FBFBFA; --line:rgba(10,14,22,.10);
-                         --hi:#11161E; --lo:#525C69; --mute:#8A929C; }
+                         --hi:#11161E; --lo:#525C69; --mute:#8A929C; --bar:rgba(10,14,22,.06); }
   * { box-sizing:border-box; margin:0; }
   body { background:var(--surface); color:var(--lo);
          font-family:'IBM Plex Sans',ui-sans-serif,system-ui,sans-serif; line-height:1.65; }
   .shell { max-width:1180px; margin:0 auto; padding:78px 28px; }
   .kicker { font-family:'IBM Plex Mono',ui-monospace,monospace; font-size:11px; font-weight:500;
             text-transform:uppercase; letter-spacing:.22em; color:var(--mute); }
-  .meta { font-family:'IBM Plex Mono',ui-monospace,monospace; font-size:11.5px;
-          letter-spacing:.04em; color:var(--mute); }
   h1 { font-family:'Space Grotesk',ui-sans-serif,sans-serif; font-weight:600; letter-spacing:-.02em;
        font-size:clamp(38px,5.4vw,66px); line-height:1.02; margin-top:24px; color:var(--hi); }
   h2 { font-family:'Space Grotesk',ui-sans-serif,sans-serif; font-weight:600; letter-spacing:-.01em;
-       font-size:19px; line-height:1.25; color:var(--hi); }
+       font-size:19px; line-height:1.3; color:var(--hi); }
   p.lede { max-width:56ch; margin-top:24px; }
   .rule { width:64px; height:3px; background:var(--signal); margin-top:32px; }
-  .split { display:grid; gap:40px; margin-top:56px; }
-  @media (min-width:900px) { .split { grid-template-columns:minmax(0,1fr) 420px; } }
-  .themes { border-top:1px solid var(--line); list-style:none; padding:0; }
-  .theme { border-bottom:1px solid var(--line); }
-  .theme button { width:100%; text-align:left; background:none; border:0; cursor:pointer;
-                  padding:22px 0; color:inherit; font:inherit; display:flex;
-                  justify-content:space-between; gap:24px; align-items:baseline; }
-  .theme[aria-selected="true"] { border-left:2px solid var(--signal); padding-left:18px; }
-  .theme[aria-selected="true"] h2 { color:var(--hi); }
-  .voices { font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:var(--mute);
+
+  /* --- the chart ------------------------------------------------------- */
+  .chart { list-style:none; padding:0; margin-top:56px; border-top:1px solid var(--line); }
+  .row { border-bottom:1px solid var(--line); }
+  .row button { width:100%; text-align:left; background:none; border:0; cursor:pointer;
+                padding:20px 0; color:inherit; font:inherit; display:block; }
+  .row .head { display:flex; justify-content:space-between; gap:24px; align-items:baseline; }
+  .track { position:relative; height:12px; background:var(--bar); margin-top:12px; }
+  .fill { position:absolute; inset:0 auto 0 0; background:var(--signal); opacity:.28; }
+  .row[aria-selected="true"] .fill { opacity:1; }
+  .row[aria-selected="true"] h2 { color:var(--hi); }
+  .scores { font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:var(--mute);
             white-space:nowrap; }
-  .panel { border:1px solid var(--line); background:var(--surface-2); padding:28px;
-           align-self:start; position:sticky; top:28px; }
+  .rank { font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:var(--mute);
+          margin-right:14px; }
+
+  /* --- the detail, below the chart ------------------------------------- */
+  .detail { margin-top:56px; border-top:1px solid var(--line); padding-top:40px; }
+  .explainer { max-width:62ch; margin-top:20px; font-size:17px; color:var(--hi);
+               line-height:1.6; }
+  .panels { display:grid; gap:40px; margin-top:44px; }
+  @media (min-width:900px) { .panels { grid-template-columns:minmax(0,1fr) 380px; } }
   .headline { font-family:'Space Grotesk',sans-serif; font-weight:600; letter-spacing:-.02em;
               font-size:40px; line-height:1; color:var(--hi); margin-top:8px; }
   .headline.good { color:var(--good); }
@@ -69,7 +83,8 @@ _STYLE = """
   .rows li { display:flex; justify-content:space-between; gap:16px;
              border-bottom:1px solid var(--line); padding:12px 0; font-size:14px; }
   .rows li span:last-child { color:var(--hi); font-family:'IBM Plex Mono',monospace; }
-  .assume { margin-top:28px; border-top:1px solid var(--line); padding-top:20px; }
+  .side { border:1px solid var(--line); background:var(--surface-2); padding:28px;
+          align-self:start; }
   .assume label { display:flex; justify-content:space-between; gap:16px; align-items:center;
                   margin-top:12px; font-size:13px; }
   .assume input { width:110px; background:transparent; border:1px solid var(--line);
@@ -77,7 +92,7 @@ _STYLE = """
                   font-size:13px; }
   .assume input:focus { outline:none; border-color:var(--signal); }
   .basis { margin-top:20px; font-size:12px; color:var(--mute); max-width:46ch; }
-  .contribs { margin-top:20px; list-style:none; padding:0; }
+  .contribs { margin-top:16px; list-style:none; padding:0; }
   .contribs li { border-top:1px solid var(--line); padding:10px 0; font-size:14px; }
 """
 
@@ -116,11 +131,12 @@ _SCRIPT = """
     if (!theme) return;
     var m = model(theme.assumptions);
 
-    document.querySelectorAll(".theme").forEach(function (el) {
+    document.querySelectorAll(".row").forEach(function (el) {
       el.setAttribute("aria-selected", el.dataset.themeId === selected ? "true" : "false");
     });
 
     document.getElementById("panel-title").textContent = theme.title;
+    document.getElementById("explainer").textContent = theme.explainer;
     var headline = document.getElementById("headline");
     headline.textContent = money.format(m.annual_saving) + " a year";
     headline.className = "headline" + (m.annual_saving > 0 ? " good" : "");
@@ -154,6 +170,10 @@ _SCRIPT = """
     if (!row) return;
     selected = row.dataset.themeId;
     render();
+    // The detail is below the chart, so on a phone selecting a bar would
+    // otherwise change something off screen.
+    var detail = document.getElementById("detail");
+    if (detail && window.innerWidth < 900) detail.scrollIntoView({ behavior: "smooth" });
   });
 
   document.addEventListener("input", function (event) {
@@ -179,19 +199,41 @@ def _escape(value: str) -> str:
     )
 
 
-def opportunity_site(title: str, themes: list[dict]) -> str:
-    """Build the second website from grouped themes and their economics.
+def _bar_width(importance: float, largest: float) -> float:
+    """Relative to the biggest bar, so the chart fills its width.
 
-    `themes` is [{id, title, summary, voices, contributions: [str], economics: Economics}].
+    Against an absolute 0-100 scale a room whose themes all score in the
+    thirties gets three stubs and no readable comparison, which is the one job
+    the chart has.
     """
+    if largest <= 0:
+        return 0.0
+    return round(importance / largest * 100, 1)
+
+
+def opportunity_site(title: str, themes: list[dict]) -> str:
+    """Build stage two from grouped themes, their scores and their economics.
+
+    `themes` is [{id, title, voices, priority, importance, explainer,
+    contributions: [str], economics: Economics}], already in priority order.
+    """
+    largest = max((t["importance"] for t in themes), default=0.0)
+
     rows = "".join(
-        f'<li class="theme" data-theme-id="{_escape(t["id"])}" aria-selected="false">'
+        f'<li class="row" data-theme-id="{_escape(t["id"])}" aria-selected="false">'
         f'<button type="button" data-theme-id="{_escape(t["id"])}">'
-        f'<h2>{_escape(t["title"])}</h2>'
-        f'<span class="voices">{t["voices"]} '
+        f'<span class="head">'
+        f'<h2><span class="rank">{n:02d}</span>{_escape(t["title"])}</h2>'
+        f'<span class="scores">Priority {t["priority"]:.0f} · '
+        f'Importance {t["importance"]:.0f} · {t["voices"]} '
         f'{"voice" if t["voices"] == 1 else "voices"}</span>'
+        f"</span>"
+        f'<span class="track" role="img" '
+        f'aria-label="Importance {t["importance"]:.0f} out of 100">'
+        f'<span class="fill" style="width:{_bar_width(t["importance"], largest)}%"></span>'
+        f"</span>"
         f"</button></li>"
-        for t in themes
+        for n, t in enumerate(themes, start=1)
     )
 
     payload = json.dumps(
@@ -199,6 +241,7 @@ def opportunity_site(title: str, themes: list[dict]) -> str:
             {
                 "id": t["id"],
                 "title": t["title"],
+                "explainer": t["explainer"],
                 "contributions": t["contributions"],
                 "assumptions": asdict(t["economics"].assumptions)
                 if isinstance(t["economics"], Economics)
@@ -235,30 +278,36 @@ def opportunity_site(title: str, themes: list[dict]) -> str:
   <p class="kicker">What this room said</p>
   <h1>{_escape(title)}</h1>
   <div class="rule"></div>
-  <p class="lede">Everything raised in this session, grouped. Press one to see what it
-     costs today and what it would return. Change an assumption and the numbers move.</p>
+  <p class="lede">Everything raised in this session, grouped and ranked. The bar is how much
+     each one matters; the order is what to do about it first. Press one to see what it costs
+     today and what it would return — and change an assumption to watch the numbers move.</p>
 
-  <div class="split">
-    <ul class="themes">{rows}</ul>
+  <ul class="chart">{rows}</ul>
 
-    <aside class="panel">
-      <p class="kicker">Worth, per year</p>
-      <p id="headline" class="headline">—</p>
-      <h2 id="panel-title" style="margin-top:20px"></h2>
-      <ul id="rows" class="rows"></ul>
+  <div class="detail" id="detail">
+    <p class="kicker">The case for it</p>
+    <h2 id="panel-title" style="margin-top:12px;font-size:26px"></h2>
+    <p class="explainer" id="explainer"></p>
 
-      <div class="assume">
-        <p class="kicker">Argue with the assumptions</p>
-        {inputs}
+    <div class="panels">
+      <div>
+        <p class="kicker">Worth, per year</p>
+        <p id="headline" class="headline">—</p>
+        <ul id="rows" class="rows"></ul>
       </div>
 
-      <p class="basis">{_escape(basis)}</p>
-
-      <div class="assume">
-        <p class="kicker">In the room's own words</p>
-        <ul id="contribs" class="contribs"></ul>
-      </div>
-    </aside>
+      <aside class="side">
+        <div class="assume">
+          <p class="kicker">Argue with the assumptions</p>
+          {inputs}
+        </div>
+        <p class="basis">{_escape(basis)}</p>
+        <div class="assume" style="margin-top:28px">
+          <p class="kicker">In the room's own words</p>
+          <ul id="contribs" class="contribs"></ul>
+        </div>
+      </aside>
+    </div>
   </div>
 </section>
 <script>window.__THEMES__ = {payload};</script>

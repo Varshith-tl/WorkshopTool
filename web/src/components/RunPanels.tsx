@@ -461,7 +461,26 @@ export function OpportunitiesTab({
                       }
                     />
                     <Figure label="Voices" value={String(opportunity.voices)} />
+                    {opportunity.priority_score !== null ? (
+                      <Figure
+                        label="Priority"
+                        value={opportunity.priority_score.toFixed(0)}
+                      />
+                    ) : null}
+                    {opportunity.importance_score !== null ? (
+                      <Figure
+                        label="Importance"
+                        value={opportunity.importance_score.toFixed(0)}
+                      />
+                    ) : null}
                   </dl>
+                ) : null}
+                {/* What the facilitator says standing next to the bar. It is
+                    the part of the analysis that survives the meeting. */}
+                {opportunity.explainer ? (
+                  <p className="measure mt-4 text-[15px] text-text-lo">
+                    {opportunity.explainer}
+                  </p>
                 ) : null}
                 {editing === opportunity.id ? (
                   <ScoreForm

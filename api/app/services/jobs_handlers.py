@@ -33,6 +33,7 @@ from app.services.economics import default_assumptions
 from app.services.html_validation import HtmlValidationError, check_untrusted_html
 from app.services.opportunities import economics_for
 from app.services.opportunity_site import opportunity_site
+from app.services.ranking import explain, rank
 from app.services.versions import publish_if_first
 
 
@@ -231,9 +232,7 @@ def handle_opportunity_site(
     workshop_id = uuid.UUID(job.payload["workshop_id"])
     opportunities = list(
         session.scalars(
-            select(Opportunity)
-            .where(Opportunity.workshop_id == workshop_id)
-            .order_by(Opportunity.voices.desc(), Opportunity.title)
+            select(Opportunity).where(Opportunity.workshop_id == workshop_id)
         ).all()
     )
     if not opportunities:
@@ -241,20 +240,40 @@ def handle_opportunity_site(
 
     themes = []
     for opportunity in opportunities:
+        economics = economics_for(opportunity)
+        if economics is None:
+            # A hand-added opportunity with no assumptions behind it. It has no
+            # bar to draw and no calculator to open, and putting it on the
+            # chart at zero would read as a finding rather than a gap.
+            continue
         contributions = session.scalars(
             select(PainPoint)
             .where(PainPoint.opportunity_id == opportunity.id)
             .order_by(PainPoint.created_at)
         ).all()
+        scores = rank(voices=opportunity.voices, economics=economics)
         themes.append(
             {
                 "id": str(opportunity.id),
                 "title": opportunity.title,
                 "voices": opportunity.voices,
+                "priority": scores.priority,
+                "importance": scores.importance,
+                "explainer": explain(
+                    title=opportunity.title,
+                    voices=opportunity.voices,
+                    economics=economics,
+                ),
                 "contributions": [c.text for c in contributions],
-                "economics": economics_for(opportunity),
+                "economics": economics,
             }
         )
+    if not themes:
+        raise ValueError("Group the room's contributions before building this")
+
+    # What to do first, at the top. The bar length says how much each matters;
+    # the order says which to start on. They are different questions.
+    themes.sort(key=lambda t: (-t["priority"], -t["importance"], t["title"]))
 
     html = opportunity_site(job.payload.get("title", "The opportunities"), themes)
     version = _store_version(session, job, html, workshop_id, "executive")

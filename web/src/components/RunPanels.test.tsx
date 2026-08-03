@@ -380,9 +380,39 @@ function opportunity(overrides: Partial<Opportunity> = {}): Opportunity {
     summary: "Finance raised it twice.",
     score: null,
     score_source: null,
+    voices: 3,
+    contribution_count: 4,
+    economics: null,
+    priority_score: null,
+    importance_score: null,
+    explainer: null,
     created_at: "2026-08-01T00:00:00Z",
     ...overrides,
   } as Opportunity;
+}
+
+/** Enough of an economics block for the figures row to render. */
+function economics() {
+  return {
+    cost_today: 62_400,
+    cost_after: 24_960,
+    annual_saving: 37_440,
+    build_cost: 60_000,
+    run_cost_per_year: 12_000,
+    year_one_profit: -34_560,
+    ongoing_annual_profit: 25_440,
+    payback_months: 28.3,
+    basis: "Placeholder model.",
+    source: "ai" as const,
+    assumptions: {
+      people_affected: 5,
+      hours_each_per_week: 4,
+      hourly_cost: 60,
+      automation_potential: 0.6,
+      build_cost: 60_000,
+      run_cost_ratio: 0.2,
+    },
+  };
 }
 
 describe("the ranked backlog", () => {
@@ -406,6 +436,47 @@ describe("the ranked backlog", () => {
 
     expect(screen.getByText("01")).toBeInTheDocument();
     expect(screen.getByText("02")).toBeInTheDocument();
+  });
+
+  it("shows both scores, because they answer different questions", () => {
+    // Importance is how much it matters; priority is what to do first. One
+    // number printed twice would carry nothing the voice count does not.
+    render(
+      <OpportunitiesTab
+        base={BASE}
+        opportunities={[
+          opportunity({
+            priority_score: 62.4,
+            importance_score: 81.9,
+            economics: economics(),
+          }),
+        ]}
+        act={makeAct().act}
+      />,
+    );
+
+    expect(screen.getByText("62")).toBeInTheDocument();
+    expect(screen.getByText("82")).toBeInTheDocument();
+  });
+
+  it("shows the explainer the facilitator reads out", () => {
+    render(
+      <OpportunitiesTab
+        base={BASE}
+        opportunities={[opportunity({ explainer: "5 people described this." })]}
+        act={makeAct().act}
+      />,
+    );
+
+    expect(screen.getByText(/5 people described this/i)).toBeInTheDocument();
+  });
+
+  it("shows no score at all for something nobody costed", () => {
+    // Zero would read as "we looked at this and it is worthless".
+    render(<OpportunitiesTab base={BASE} opportunities={[opportunity()]} act={makeAct().act} />);
+
+    expect(screen.queryByText("Priority")).not.toBeInTheDocument();
+    expect(screen.queryByText("Importance")).not.toBeInTheDocument();
   });
 
   it("says unscored rather than showing a zero", () => {

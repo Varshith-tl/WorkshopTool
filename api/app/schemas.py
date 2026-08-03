@@ -155,6 +155,9 @@ class PainPointOut(ORMModel):
     text: str
     category: str
     source: str
+    # Which theme took it, once the room has been grouped. The traceability
+    # the grouping contract requires — spec §8.2.
+    opportunity_id: uuid.UUID | None = None
     created_at: datetime
 
 

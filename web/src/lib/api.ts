@@ -137,6 +137,8 @@ export type PainPoint = {
   text: string;
   category: PainPointCategory;
   source: "pre_gate" | "floating";
+  /** Which theme took it, once the room has been grouped. */
+  opportunity_id: string | null;
   created_at: string;
 };
 
@@ -230,6 +232,14 @@ export type Economics = {
   assumptions: Assumptions;
 };
 
+/** One of the raw things a person said, kept so a grouping can be disputed. */
+export type MemberSubmission = {
+  id: string;
+  text: string;
+  category: PainPointCategory;
+  created_at: string;
+};
+
 export type Opportunity = {
   id: string;
   title: string;
@@ -241,6 +251,14 @@ export type Opportunity = {
   voices: number;
   contribution_count: number;
   economics: Economics | null;
+  /** What to do first: importance tempered by whether it could be built. */
+  priority_score: number | null;
+  /** How much it matters: how much of the room raised it, and what it costs. */
+  importance_score: number | null;
+  /** The paragraph a facilitator says standing next to the bar. */
+  explainer: string | null;
+  /** Detail route only — the list does not carry them. */
+  member_submissions?: MemberSubmission[];
 };
 
 // --- foundations ------------------------------------------------------------
