@@ -157,7 +157,7 @@ class TestTheOrganizerJourney:
         client.post(f"{base}/live", headers=org["headers"])
 
         opened = client.put(
-            f"{base}/admission", json={"admission": "open"}, headers=org["headers"]
+            f"{base}/admission", json={"admission": "enabled"}, headers=org["headers"]
         ).json()["data"]
 
         assert opened["open_to_attendees"] is True
@@ -220,7 +220,7 @@ class TestTheOrganizerJourney:
         base = _running(client, org)
         _attendee(client, org, base)
 
-        client.put(f"{base}/admission", json={"admission": "closed"}, headers=org["headers"])
+        client.put(f"{base}/admission", json={"admission": "disabled"}, headers=org["headers"])
 
         assert client.get("/api/v1/me").status_code == 409
 

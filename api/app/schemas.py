@@ -40,7 +40,8 @@ class WorkspaceOut(ORMModel):
 
 WorkshopOrigin = Literal["new", "connected"]
 # Who decides whether attendees get in — the schedule, or the organizer.
-Admission = Literal["scheduled", "open", "closed"]
+# Spec §4.1 names these SCHEDULED / ENABLED / DISABLED.
+Admission = Literal["scheduled", "enabled", "disabled"]
 
 
 class WorkshopCreate(BaseModel):
@@ -103,6 +104,9 @@ class WorkshopOut(ORMModel):
     # keep in step with the first.
     scheduled_ends_at: datetime | None = None
     admission: str
+    # Why the room is shut, or null when it is open. Saves every caller
+    # re-deriving it from a status, a slot and an override.
+    closed_reason: str | None = None
     # Which version the room is on. `enabled_at` only records that a version was
     # published at some point — after a revert, several carry it.
     live_version_id: uuid.UUID | None = None

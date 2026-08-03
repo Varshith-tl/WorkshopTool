@@ -11,9 +11,16 @@
  *   Versions         — every earlier version, and a way back to one
  *   Attendee view    — opens what an attendee actually sees, live
  *
- * Attendee view opens the real join flow rather than a mock. A mock of the
- * participant chrome would drift from the thing it depicts, and the one question
- * the organizer is asking — "what will they see?" — deserves the real answer.
+ * The preview has a role toggle — spec §5 step 6 asks for both. It answers one
+ * question quickly: does an attendee have a Next yet, given the gate. The
+ * chrome it draws is explicitly a picture, and it says so on screen.
+ *
+ * "Attendee view ↗" is still here and still opens the real join flow, because
+ * the toggle's chrome can drift from the thing it depicts and the real one
+ * cannot. The two answer different questions: the toggle is a glance, the link
+ * is the truth. If the toggle ever grows working controls, delete it — at that
+ * point it is a second implementation of the session, and the second one will
+ * be wrong.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -33,6 +40,9 @@ import {
   type WorkshopVersion,
   api,
 } from "@/lib/api";
+
+/** Whose view the preview is drawn as — spec §5 step 6. */
+export type PreviewRole = "organizer" | "attendee";
 
 export function ExperienceStep({
   base,
@@ -55,6 +65,7 @@ export function ExperienceStep({
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [previewRole, setPreviewRole] = useState<PreviewRole>("organizer");
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -233,23 +244,12 @@ export function ExperienceStep({
 
       {/* --- preview beside the chat ---------------------------------------- */}
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div>
-          {contentUrl ? (
-            <DocumentFrame
-              src={contentUrl}
-              title="Workshop Experience preview"
-              className="w-full border border-line bg-surface"
-              style={{ aspectRatio: "16 / 10" }}
-            />
-          ) : (
-            <div className="flex aspect-[16/10] items-center justify-center border border-dashed border-line">
-              <p className="meta text-text-mute">Loading the preview…</p>
-            </div>
-          )}
-          <p className="meta mt-3 text-text-mute">
-            Attendees see this with the polls, questions and AI Lab controls around it.
-          </p>
-        </div>
+        <ExperiencePreview
+          contentUrl={contentUrl}
+          workshop={workshop}
+          role={previewRole}
+          onRole={setPreviewRole}
+        />
 
         <div className="border border-line bg-surface-2 p-6 text-text-lo">
           <EditChat
@@ -371,6 +371,114 @@ export function VersionsDialog({
             </li>
           ))}
         </ul>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The document, wrapped in whichever chrome the chosen role would see.
+ *
+ * The spec asks for two preview modes and the reason is a real failure: an
+ * organizer approves a workshop having only ever seen it with their own
+ * controls on screen, and finds out in the room that the attendee view has no
+ * Next on it because nobody pressed Allow.
+ *
+ * The chrome here is a picture, not working controls — the real ones live in
+ * the presenter view and the session. Making them work would mean two
+ * implementations of every surface, and the second one would drift.
+ */
+export function ExperiencePreview({
+  contentUrl,
+  workshop,
+  role,
+  onRole,
+}: {
+  contentUrl: string | null;
+  workshop: Workshop;
+  role: PreviewRole;
+  onRole: (role: PreviewRole) => void;
+}) {
+  const attendeeSeesNext =
+    Boolean(workshop.analysis_version_id) && workshop.stage_gate === "allowed";
+
+  return (
+    <div>
+      <div className="mb-3 flex flex-wrap items-center gap-5">
+        <div className="flex">
+          {(
+            [
+              ["organizer", "As organiser"],
+              ["attendee", "As attendee"],
+            ] as [PreviewRole, string][]
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              onClick={() => onRole(key)}
+              aria-pressed={role === key}
+              className={cx(
+                "meta border px-4 py-2.5 uppercase tracking-[0.1em] transition-colors",
+                role === key
+                  ? "border-text-hi text-text-hi"
+                  : "border-line-strong text-text-mute hover:text-text-hi",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <p className="meta text-text-mute">
+          Preview only — the controls below are a picture of what they see.
+        </p>
+      </div>
+
+      <div className="border border-line bg-surface">
+        {role === "organizer" ? (
+          <div className="flex flex-wrap items-center justify-end gap-4 border-b border-line px-4 py-3">
+            <span className="meta uppercase text-text-mute">Next →</span>
+            {/* Always both, whatever the gate says. That is the point of the
+                organizer view: they go first. */}
+            <span className="meta border border-line px-3 py-1.5 uppercase text-text-mute">
+              Allow
+            </span>
+          </div>
+        ) : null}
+
+        {contentUrl ? (
+          <DocumentFrame
+            src={contentUrl}
+            title="Workshop Experience preview"
+            className="w-full border-0"
+            style={{ aspectRatio: "16 / 10" }}
+          />
+        ) : (
+          <div className="flex aspect-[16/10] items-center justify-center border-b border-dashed border-line">
+            <p className="meta text-text-mute">Loading the preview…</p>
+          </div>
+        )}
+
+        {role === "attendee" ? (
+          <div>
+            {attendeeSeesNext ? (
+              <p className="meta bg-signal py-3 text-center uppercase tracking-[0.14em] text-white">
+                Next →
+              </p>
+            ) : null}
+            <div className="flex border-t border-line bg-surface-2">
+              {["Vote", "Ask", "Lab", "Score"].map((label) => (
+                <span
+                  key={label}
+                  className="meta flex-1 py-4 text-center uppercase tracking-[0.14em] text-text-mute"
+                >
+                  {label}
+                </span>
+              ))}
+              <span className="meta flex-1 bg-signal py-4 text-center uppercase tracking-[0.14em] text-white">
+                + Add
+              </span>
+            </div>
+          </div>
+        ) : null}
       </div>
     </div>
   );

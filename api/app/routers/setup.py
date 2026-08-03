@@ -254,6 +254,14 @@ def start_research(workshop_id: uuid.UUID, workspace: WorkspaceDep, session: Ses
 def start_clustering(workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep):  # type: ignore[no-untyped-def]
     """Group everything the room has said so far into themes.
 
+    Organizer-triggered rather than continuous, which settles open question 4.
+    The spec's §6.2 describes grouping as running in the background as
+    submissions arrive, and it could — but the output is a chart the room is
+    looking at. Re-clustering while they read it moves the bars, renames the
+    themes and changes the numbers under whoever is mid-sentence. The
+    facilitator regrouping when the room has finished speaking is a decision,
+    not a limitation.
+
     Run it again after more people speak — regrouping replaces, so a
     contribution is never counted twice.
     """

@@ -141,7 +141,7 @@ def test_enabling_opens_a_workshop_outside_its_slot(client: TestClient, ctx) -> 
     _launch(client, ctx, workshop)
 
     client.put(
-        f"{_base(ctx, workshop)}/admission", json={"admission": "open"}, headers=ctx["headers"]
+        f"{_base(ctx, workshop)}/admission", json={"admission": "enabled"}, headers=ctx["headers"]
     )
 
     assert _join(client, workshop).status_code == 200
@@ -152,7 +152,7 @@ def test_disabling_shuts_a_workshop_inside_its_slot(client: TestClient, ctx) -> 
     _launch(client, ctx, workshop)
 
     client.put(
-        f"{_base(ctx, workshop)}/admission", json={"admission": "closed"}, headers=ctx["headers"]
+        f"{_base(ctx, workshop)}/admission", json={"admission": "disabled"}, headers=ctx["headers"]
     )
 
     response = _join(client, workshop)
@@ -164,7 +164,7 @@ def test_handing_control_back_to_the_schedule(client: TestClient, ctx) -> None:
     workshop = _make(client, ctx, scheduled_at=_at(days=1), duration_minutes=60)
     _launch(client, ctx, workshop)
     client.put(
-        f"{_base(ctx, workshop)}/admission", json={"admission": "open"}, headers=ctx["headers"]
+        f"{_base(ctx, workshop)}/admission", json={"admission": "enabled"}, headers=ctx["headers"]
     )
 
     client.put(
@@ -199,7 +199,7 @@ def test_admission_is_tenant_scoped(client: TestClient, ctx, make_workspace) -> 
 
     response = client.put(
         f"{_base(ctx, workshop)}/admission",
-        json={"admission": "open"},
+        json={"admission": "enabled"},
         headers={"X-Dev-User": intruder.email},
     )
 
@@ -217,7 +217,7 @@ def test_the_workshop_reports_whether_attendees_can_get_in(client: TestClient, c
     assert live["open_to_attendees"] is False, "launched, but the slot has not arrived"
 
     opened = client.put(
-        f"{_base(ctx, workshop)}/admission", json={"admission": "open"}, headers=ctx["headers"]
+        f"{_base(ctx, workshop)}/admission", json={"admission": "enabled"}, headers=ctx["headers"]
     ).json()["data"]
     assert opened["open_to_attendees"] is True
 
@@ -233,7 +233,7 @@ def test_disabling_cuts_off_a_participant_who_already_joined(client: TestClient,
     assert client.get("/api/v1/me").status_code == 200
 
     client.put(
-        f"{_base(ctx, workshop)}/admission", json={"admission": "closed"}, headers=ctx["headers"]
+        f"{_base(ctx, workshop)}/admission", json={"admission": "disabled"}, headers=ctx["headers"]
     )
 
     response = client.get("/api/v1/me")
@@ -297,3 +297,76 @@ def test_a_schedule_without_a_duration_is_rejected(client: TestClient, ctx) -> N
     )
 
     assert response.status_code == 422
+
+
+def _draft(client: TestClient, ctx) -> str:  # type: ignore[no-untyped-def]
+    return _base(ctx, _make(client, ctx))
+
+
+def _live(client: TestClient, ctx) -> str:  # type: ignore[no-untyped-def]
+    workshop = _make(client, ctx)
+    _launch(client, ctx, workshop)
+    return _base(ctx, workshop)
+
+
+def _scheduled(client: TestClient, ctx, *, minutes_ago: float, duration: int) -> dict:  # type: ignore[no-untyped-def]
+    """A launched workshop whose slot started `minutes_ago` minutes ago."""
+    workshop = _make(
+        client, ctx, scheduled_at=_at(minutes=-minutes_ago), duration_minutes=duration
+    )
+    return _launch(client, ctx, workshop)
+
+
+# --- why the room is shut ---------------------------------------------------
+
+
+def test_the_end_of_the_window_is_the_end(client: TestClient, ctx) -> None:
+    """Spec 4.3 says start <= now < end. The last second of a slot belongs to
+    the slot after it, not to two slots at once."""
+    workshop = _scheduled(client, ctx, minutes_ago=180, duration=180)
+
+    assert workshop["open_to_attendees"] is False
+
+
+def test_a_launched_open_workshop_gives_no_reason_because_it_is_open(
+    client: TestClient, ctx
+) -> None:
+    base = _live(client, ctx)
+    workshop = client.put(
+        f"{base}/admission", json={"admission": "enabled"}, headers=ctx["headers"]
+    ).json()["data"]
+
+    assert workshop["open_to_attendees"] is True
+    assert workshop["closed_reason"] is None
+
+
+def test_a_draft_says_it_is_the_launch_that_is_missing(client: TestClient, ctx) -> None:
+    """The one place the build departs from spec 4.3: ENABLED does not open a
+    workshop that was never launched. Silently disagreeing with the switch the
+    organizer just pressed is what made this a bug rather than a rule."""
+    base = _draft(client, ctx)
+
+    workshop = client.put(
+        f"{base}/admission", json={"admission": "enabled"}, headers=ctx["headers"]
+    ).json()["data"]
+
+    assert workshop["open_to_attendees"] is False
+    assert workshop["closed_reason"] == "not_launched"
+
+
+def test_a_workshop_shut_by_hand_says_so(client: TestClient, ctx) -> None:
+    base = _live(client, ctx)
+
+    workshop = client.put(
+        f"{base}/admission", json={"admission": "disabled"}, headers=ctx["headers"]
+    ).json()["data"]
+
+    assert workshop["closed_reason"] == "disabled_by_organizer"
+
+
+def test_a_workshop_outside_its_slot_says_which_side_of_it(client: TestClient, ctx) -> None:
+    before = _scheduled(client, ctx, minutes_ago=-120, duration=60)
+    after = _scheduled(client, ctx, minutes_ago=180, duration=60)
+
+    assert before["closed_reason"] == "before_the_window"
+    assert after["closed_reason"] == "after_the_window"

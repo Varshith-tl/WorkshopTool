@@ -384,7 +384,7 @@ def test_everything_stops_when_the_facilitator_closes_the_room(
     """Not only "no new arrivals" — the seats already taken go quiet too."""
     _join(client, room)
     client.put(
-        f"{room['base']}/admission", json={"admission": "closed"}, headers=room["headers"]
+        f"{room['base']}/admission", json={"admission": "disabled"}, headers=room["headers"]
     )
 
     assert client.get("/api/v1/me").status_code == 409

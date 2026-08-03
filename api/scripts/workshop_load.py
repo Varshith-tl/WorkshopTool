@@ -289,7 +289,7 @@ def main() -> int:
     )
 
     print("\n=== the facilitator closes the room ===")
-    staff("PUT", f"{base}/admission", json={"admission": "closed"})
+    staff("PUT", f"{base}/admission", json={"admission": "disabled"})
     shut = fan_out(lambda a: a.client.get("/api/v1/me"), people)
     check(
         "all 40 are out, not just future arrivals",
@@ -304,7 +304,7 @@ def main() -> int:
     )
 
     print("\n=== and re-opened ===")
-    staff("PUT", f"{base}/admission", json={"admission": "open"})
+    staff("PUT", f"{base}/admission", json={"admission": "enabled"})
     back = fan_out(lambda a: a.client.get("/api/v1/me"), people)
     check(
         "all 40 are back without rejoining",

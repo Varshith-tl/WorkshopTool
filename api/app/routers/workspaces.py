@@ -111,7 +111,8 @@ def _workshop_out(session: SessionDep, workshop: Workshop) -> WorkshopOut:
     # Derived on the way out, so the organizer never has to work out from a
     # status, a schedule and an override whether the room is actually open.
     payload.scheduled_ends_at = workshop.scheduled_ends_at
-    payload.open_to_attendees = workshop.is_open_to_attendees()
+    payload.closed_reason = workshop.why_closed()
+    payload.open_to_attendees = payload.closed_reason is None
     return payload
 
 

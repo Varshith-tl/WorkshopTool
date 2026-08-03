@@ -88,6 +88,8 @@ export type Workshop = {
   /** Derived from scheduled_at + duration_minutes. Never sent by the client. */
   scheduled_ends_at: string | null;
   admission: Admission;
+  /** Why the room is shut, or null when it is open. Never re-derived here. */
+  closed_reason: ClosedReason | null;
   /** Which version the room is on. `enabled_at` marks every version ever published. */
   live_version_id: string | null;
   /** Stage two — the grouped pain points and their economics, once it exists. */
@@ -100,7 +102,14 @@ export type Workshop = {
 };
 
 /** Who decides whether attendees get in: the schedule, or the organizer. */
-export type Admission = "scheduled" | "open" | "closed";
+export type Admission = "scheduled" | "enabled" | "disabled";
+
+/** Why the room is shut. Null when it is open. Decided by the server. */
+export type ClosedReason =
+  | "not_launched"
+  | "disabled_by_organizer"
+  | "before_the_window"
+  | "after_the_window";
 
 /** Whether the room may move from the presentation to the analysis. */
 export type StageGate = "locked" | "allowed";

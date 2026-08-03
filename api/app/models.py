@@ -106,9 +106,10 @@ class Workshop(Base):
     scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     duration_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Who decides whether attendees get in: the schedule, or the organizer.
+    # Named as the spec names them — §4.1.
     #   scheduled — open during the slot, shut outside it (the default)
-    #   open      — the organizer forced it open, clock ignored
-    #   closed    — the organizer forced it shut, clock ignored
+    #   enabled   — the organizer forced it open, clock ignored
+    #   disabled  — the organizer forced it shut, clock ignored
     # No end date on an override. It stays until someone changes it, because
     # an override that silently expires is worse than one that does not.
     admission: Mapped[str] = mapped_column(
@@ -158,26 +159,45 @@ class Workshop(Base):
             return None
         return _utc(self.scheduled_at) + timedelta(minutes=self.duration_minutes)
 
-    def is_open_to_attendees(self, now: datetime | None = None) -> bool:
-        """Can an attendee get in right now?
+    def why_closed(self, now: datetime | None = None) -> str | None:
+        """Why the room is shut, or None when it is open.
 
-        Launching is the precondition — an unlaunched workshop is shut whatever
-        the clock says. After that the organizer's override wins over the
-        schedule in both directions, and a workshop with no schedule is open,
-        because "nobody set a window" is not the same as "the window is empty".
+        The reason is returned rather than inferred by the caller because the
+        one departure from the spec's §4.3 lives here: `enabled` does NOT open
+        a workshop that was never launched. That precondition is right — an
+        unlaunched workshop has nothing published, and a room that arrives to
+        an empty document is worse than a room that cannot arrive — but a rule
+        that silently disagrees with the switch the organizer just pressed is
+        indistinguishable from a bug. So it says so.
+
+        Named `why_closed` rather than `closed_reason`: Pydantic's
+        `from_attributes` reads a same-named attribute off the model, and would
+        serialise the bound method instead of calling it. `open_to_attendees`
+        was renamed for exactly this once already.
         """
         if self.status != "live":
-            return False
-        if self.admission == "open":
-            return True
-        if self.admission == "closed":
-            return False
+            return "not_launched"
+        if self.admission == "enabled":
+            return None
+        if self.admission == "disabled":
+            return "disabled_by_organizer"
 
         starts, ends = self.scheduled_at, self.scheduled_ends_at
         if starts is None or ends is None:
-            return True
+            # "Nobody set a window" is not the same as "the window is empty".
+            return None
         moment = now or datetime.now(UTC)
-        return _utc(starts) <= moment <= ends
+        if moment < _utc(starts):
+            return "before_the_window"
+        # Exclusive at the end, per §4.3: the last instant of a slot belongs to
+        # whatever comes next, not to two slots at once.
+        if moment >= ends:
+            return "after_the_window"
+        return None
+
+    def is_open_to_attendees(self, now: datetime | None = None) -> bool:
+        """Can an attendee get in right now?"""
+        return self.why_closed(now) is None
 
 
 def _utc(value: datetime) -> datetime:

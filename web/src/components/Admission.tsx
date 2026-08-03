@@ -16,7 +16,7 @@
 import { useState } from "react";
 import { WhenPicker, combineLocal, splitLocal } from "@/components/WhenPicker";
 import { Button, ErrorNote, cx } from "@/components/ui";
-import { type Admission, type Workshop, api } from "@/lib/api";
+import { type Admission, type ClosedReason, type Workshop, api } from "@/lib/api";
 
 export function formatWindow(workshop: Workshop): string {
   if (!workshop.scheduled_at || !workshop.scheduled_ends_at) return "Not scheduled";
@@ -68,9 +68,9 @@ export function AdmissionSwitch({
   }
 
   const options: { value: Admission; label: string }[] = [
-    { value: "open", label: "Enabled" },
+    { value: "enabled", label: "Enabled" },
     { value: "scheduled", label: "Scheduled" },
-    { value: "closed", label: "Disabled" },
+    { value: "disabled", label: "Disabled" },
   ];
 
   const full = layout === "full";
@@ -123,16 +123,21 @@ export function AdmissionState({ workshop }: { workshop: Workshop }) {
     );
   }
 
-  const why =
-    workshop.status !== "live"
-      ? "Not launched yet"
-      : workshop.admission === "closed"
-        ? "Disabled by you"
-        : workshop.scheduled_at
-          ? "Outside the scheduled time"
-          : "Closed";
+  // The server decides the reason, the same as it decides whether the door is
+  // open. Working it back out from a status, a slot and an override was how
+  // the organizer's screen and the attendee's door came to disagree.
+  const why: Record<ClosedReason, string> = {
+    not_launched: "Not launched yet",
+    disabled_by_organizer: "Disabled by you",
+    before_the_window: "Before the scheduled time",
+    after_the_window: "After the scheduled time",
+  };
 
-  return <span className="meta uppercase text-text-mute">Closed · {why}</span>;
+  return (
+    <span className="meta uppercase text-text-mute">
+      Closed · {workshop.closed_reason ? why[workshop.closed_reason] : "Closed"}
+    </span>
+  );
 }
 
 export function ScheduleForm({
