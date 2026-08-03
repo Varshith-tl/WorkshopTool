@@ -51,6 +51,30 @@ real answer.
 **04 Session.** Polls and Google AI Lab exercises, prepared now and driven on the day.
 Optional — a workshop with no polls is still a workshop.
 
+### The organizer — during, once the room has spoken
+
+The second half of the product, from the Opportunities tab:
+
+```
+Group what the room said  →  40 contributions become a handful of themes
+                             each counting the PEOPLE who raised it, not
+                             the number of times it was said
+
+Build the opportunities   →  a second website: press a theme, see what it
+website                      costs today, what it would save, what it costs
+                             to build and run, and when it pays back
+
+Versions → Make live      →  the room gets a Next button and lands on it
+```
+
+Every figure is arithmetic on assumptions printed beside it, and the assumptions are
+inputs — change "4 hours a week" to 8 in front of the room and the numbers move. That is
+the argument for the workshop being a website rather than a deck.
+
+The formula is a **placeholder** and says so on the page. Its shape is what matters:
+people × hours × rate is what the work costs today, automation potential is the share a
+tool absorbs, and build plus running cost decides when it pays back.
+
 **The schedule** lives in the summary panel throughout: a date, a length, and who decides
 who gets in.
 
@@ -216,7 +240,7 @@ cache.
 npm --prefix web test          # 192 frontend tests
 npm --prefix web run typecheck
 npm --prefix web run lint
-uv run --directory api pytest  # 250 tests; 3 skip without Postgres
+uv run --directory api pytest  # 299 tests; 3 skip without Postgres
 uv run --directory api ruff check .
 ```
 
@@ -281,6 +305,12 @@ the worker, the client polls. `InlineDispatcher` runs jobs in-process for develo
 `CloudTasksDispatcher` pushes to the worker endpoint in production. Swapping
 `StubAgentRunner` is the only change an agent needs.
 
+Grouping and the economics are the exception: they run today behind the same seam, as
+deliberate placeholders. `services/clustering.py` groups on shared words — it cannot tell
+that "chasing PO approvals" and "waiting on sign-off" are one problem, which is exactly
+what the agent is for. `services/economics.py` is arithmetic on stated assumptions rather
+than a costing. Both are shaped so the agent can replace the innards without anything
+downstream moving.
+
 **Also outstanding:** the Google SSO exchange (a dev header stands in; invitations and
-memberships are done), PDF and PPTX export, and the clustering that should turn
-contributions into opportunities — today they are added by hand.
+memberships are done), and PDF and PPTX export of the executive proposal.

@@ -16,6 +16,7 @@ from app.models import (
     Exercise,
     ExerciseSubmission,
     Opportunity,
+    PainPoint,
     Participant,
     Score,
 )
@@ -24,6 +25,7 @@ from app.realtime import get_bus
 from app.routers.workspaces import _resolve_workshop
 from app.schemas import (
     DIMENSIONS,
+    AssumptionsUpdate,
     ExerciseCreate,
     ExerciseOut,
     OpportunityCreate,
@@ -31,6 +33,8 @@ from app.schemas import (
     ReflectionOut,
     ScoreSubmission,
 )
+from app.services.economics import with_overrides
+from app.services.opportunities import assumptions_of, economics_payload
 
 facilitator = APIRouter(prefix="/api/v1/workspaces/{workspace_id}/workshops/{workshop_id}")
 participant = APIRouter(prefix="/api/v1")
@@ -235,13 +239,53 @@ def _score_summary(session, opportunity: Opportunity) -> dict:  # type: ignore[n
 
 
 def _opportunity_payload(session, opportunity: Opportunity) -> dict:  # type: ignore[no-untyped-def]
+    contributions = session.scalar(
+        select(func.count(PainPoint.id)).where(PainPoint.opportunity_id == opportunity.id)
+    )
     return {
         "id": opportunity.id,
         "title": opportunity.title,
         "summary": opportunity.summary,
+        "voices": opportunity.voices,
+        "contribution_count": contributions or 0,
+        "economics": economics_payload(opportunity),
         "created_at": opportunity.created_at,
         **_score_summary(session, opportunity),
     }
+
+
+@facilitator.put("/opportunities/{opportunity_id}/economics")
+def correct_economics(  # type: ignore[no-untyped-def]
+    body: AssumptionsUpdate,
+    opportunity_id: uuid.UUID,
+    workshop_id: uuid.UUID,
+    workspace: WorkspaceDep,
+    session: SessionDep,
+):
+    """The facilitator arguing with a number in front of the room.
+
+    Only what they changed is applied — a body with one field in it means one
+    assumption moved, not that the rest reverted to a default.
+    """
+    opportunity = _resolve_opportunity(session, workspace, workshop_id, opportunity_id)
+    stored = opportunity.economics
+    if stored is None:
+        raise NotFound("This opportunity has no economics yet")
+
+    corrected = with_overrides(
+        assumptions_of(stored), **body.model_dump(exclude_none=True)
+    )
+    stored.people_affected = corrected.people_affected
+    stored.hours_each_per_week = corrected.hours_each_per_week
+    stored.hourly_cost = corrected.hourly_cost
+    stored.automation_potential = corrected.automation_potential
+    stored.build_cost = corrected.build_cost
+    stored.run_cost_ratio = corrected.run_cost_ratio
+    # Once a person has touched it, it is theirs — the proposal has to be able
+    # to say which figures were the model's and which were the room's.
+    stored.source = "facilitator"
+    session.commit()
+    return ok(_opportunity_payload(session, opportunity))
 
 
 @facilitator.post("/opportunities", status_code=201)
@@ -283,8 +327,12 @@ def list_opportunities(  # type: ignore[no-untyped-def]
         .limit(MAX_LIMIT)
     ).all()
     payloads = [_opportunity_payload(session, o) for o in rows]
-    # Unscored opportunities sort last rather than first.
-    payloads.sort(key=lambda p: (p["score"] is None, -(p["score"] or 0), p["title"]))
+    # Scored first, best first. Before anyone has scored, the room's own weight
+    # decides: what most people raised is what they should look at first, and
+    # alphabetical order says nothing about anything.
+    payloads.sort(
+        key=lambda p: (p["score"] is None, -(p["score"] or 0), -p["voices"], p["title"])
+    )
     return ok(payloads[: page.limit])
 
 

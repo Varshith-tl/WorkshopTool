@@ -15,6 +15,7 @@ from __future__ import annotations
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from datetime import UTC
 
 import httpx
 
@@ -312,9 +313,9 @@ def main() -> int:
     )
 
     print("\n=== the scheduled slot runs out ===")
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
-    past = (datetime.now(timezone.utc) - timedelta(hours=5)).isoformat()
+    past = (datetime.now(UTC) - timedelta(hours=5)).isoformat()
     staff("PUT", f"{base}/admission", json={"admission": "scheduled"})
     staff("PUT", f"{base}/schedule", json={"scheduled_at": past, "duration_minutes": 60})
     expired = fan_out(lambda a: a.client.get("/api/v1/me"), people)

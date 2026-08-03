@@ -197,6 +197,30 @@ export const DIMENSIONS = [
 
 export type Dimension = (typeof DIMENSIONS)[number]["value"];
 
+export type Assumptions = {
+  people_affected: number;
+  hours_each_per_week: number;
+  hourly_cost: number;
+  automation_potential: number;
+  build_cost: number;
+  run_cost_ratio: number;
+};
+
+export type Economics = {
+  cost_today: number;
+  cost_after: number;
+  annual_saving: number;
+  build_cost: number;
+  run_cost_per_year: number;
+  year_one_profit: number;
+  ongoing_annual_profit: number;
+  /** null when it never pays back — a real answer, not a missing one. */
+  payback_months: number | null;
+  basis: string;
+  source: "ai" | "facilitator";
+  assumptions: Assumptions;
+};
+
 export type Opportunity = {
   id: string;
   title: string;
@@ -204,6 +228,10 @@ export type Opportunity = {
   score: number | null;
   score_source: "ai" | "participant" | "facilitator" | null;
   participant_count: number;
+  /** Distinct people who raised it — what the economics multiply by. */
+  voices: number;
+  contribution_count: number;
+  economics: Economics | null;
 };
 
 // --- foundations ------------------------------------------------------------

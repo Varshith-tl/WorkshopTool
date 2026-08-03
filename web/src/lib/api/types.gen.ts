@@ -654,6 +654,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspace_id}/workshops/{workshop_id}/opportunities/{opportunity_id}/economics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Correct Economics
+         * @description The facilitator arguing with a number in front of the room.
+         *
+         *     Only what they changed is applied — a body with one field in it means one
+         *     assumption moved, not that the rest reverted to a default.
+         */
+        put: operations["correct_economics_api_v1_workspaces__workspace_id__workshops__workshop_id__opportunities__opportunity_id__economics_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspace_id}/workshops/{workshop_id}/opportunities": {
         parameters: {
             query?: never;
@@ -1254,6 +1277,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspace_id}/workshops/{workshop_id}/cluster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Clustering
+         * @description Group everything the room has said so far into themes.
+         *
+         *     Run it again after more people speak — regrouping replaces, so a
+         *     contribution is never counted twice.
+         */
+        post: operations["start_clustering_api_v1_workspaces__workspace_id__workshops__workshop_id__cluster_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/workshops/{workshop_id}/experience/opportunities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Build Opportunity Site
+         * @description The second website: the themes, each with a calculator attached.
+         */
+        post: operations["build_opportunity_site_api_v1_workspaces__workspace_id__workshops__workshop_id__experience_opportunities_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspace_id}/workshops/{workshop_id}/experience/generate": {
         parameters: {
             query?: never;
@@ -1306,6 +1372,24 @@ export interface components {
              * @enum {string}
              */
             admission: "scheduled" | "open" | "closed";
+        };
+        /**
+         * AssumptionsUpdate
+         * @description A correction. Everything is optional — sending one field moves one number.
+         */
+        AssumptionsUpdate: {
+            /** People Affected */
+            people_affected?: number | null;
+            /** Hours Each Per Week */
+            hours_each_per_week?: number | null;
+            /** Hourly Cost */
+            hourly_cost?: number | null;
+            /** Automation Potential */
+            automation_potential?: number | null;
+            /** Build Cost */
+            build_cost?: number | null;
+            /** Run Cost Ratio */
+            run_cost_ratio?: number | null;
         };
         /** Body_upload_document_api_v1_workspaces__workspace_id__documents_post */
         Body_upload_document_api_v1_workspaces__workspace_id__documents_post: {
@@ -2877,6 +2961,43 @@ export interface operations {
             };
         };
     };
+    correct_economics_api_v1_workspaces__workspace_id__workshops__workshop_id__opportunities__opportunity_id__economics_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                opportunity_id: string;
+                workshop_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssumptionsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_opportunities_api_v1_workspaces__workspace_id__workshops__workshop_id__opportunities_get: {
         parameters: {
             query?: {
@@ -4078,6 +4199,70 @@ export interface operations {
         };
     };
     start_research_api_v1_workspaces__workspace_id__workshops__workshop_id__research_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workshop_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_clustering_api_v1_workspaces__workspace_id__workshops__workshop_id__cluster_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workshop_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    build_opportunity_site_api_v1_workspaces__workspace_id__workshops__workshop_id__experience_opportunities_post: {
         parameters: {
             query?: never;
             header?: never;

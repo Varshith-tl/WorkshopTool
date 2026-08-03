@@ -19,7 +19,15 @@ from sqlalchemy import func, select
 from app.auth import SessionDep, WorkspaceDep
 from app.envelope import Conflict, NotFound, ValidationFailed, ok
 from app.jobs import get_dispatcher
-from app.models import Document, Job, ResearchRun, Workshop, WorkshopVersion
+from app.models import (
+    Document,
+    Job,
+    Opportunity,
+    PainPoint,
+    ResearchRun,
+    Workshop,
+    WorkshopVersion,
+)
 from app.routers.workspaces import _resolve_workshop
 from app.schemas import DocumentOut, FocusUpdate, PastedSource, SetupState, WorkshopOut
 from app.services.storage import (
@@ -238,6 +246,45 @@ def start_research(workshop_id: uuid.UUID, workspace: WorkspaceDep, session: Ses
                 {"title": d.filename, "text": (d.extracted_text or "")[:50_000]} for d in sources
             ],
         },
+    )
+    return ok({"job_id": job.id, "status": job.status}, status_code=202)
+
+
+@router.post("/cluster", status_code=202)
+def start_clustering(workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep):  # type: ignore[no-untyped-def]
+    """Group everything the room has said so far into themes.
+
+    Run it again after more people speak — regrouping replaces, so a
+    contribution is never counted twice.
+    """
+    workshop = _resolve_workshop(session, workspace, workshop_id)
+    contributions = session.scalar(
+        select(func.count(PainPoint.id)).where(PainPoint.workshop_id == workshop.id)
+    )
+    if not contributions:
+        raise Conflict("nothing_to_group", "Nobody has contributed anything yet")
+
+    job = _enqueue(session, workspace, "cluster", {"workshop_id": str(workshop.id)})
+    return ok({"job_id": job.id, "status": job.status}, status_code=202)
+
+
+@router.post("/experience/opportunities", status_code=202)
+def build_opportunity_site(  # type: ignore[no-untyped-def]
+    workshop_id: uuid.UUID, workspace: WorkspaceDep, session: SessionDep
+):
+    """The second website: the themes, each with a calculator attached."""
+    workshop = _resolve_workshop(session, workspace, workshop_id)
+    themes = session.scalar(
+        select(func.count(Opportunity.id)).where(Opportunity.workshop_id == workshop.id)
+    )
+    if not themes:
+        raise Conflict("nothing_to_group", "Group the room's contributions first")
+
+    job = _enqueue(
+        session,
+        workspace,
+        "opportunity_site",
+        {"workshop_id": str(workshop.id), "title": workshop.title},
     )
     return ok({"job_id": job.id, "status": job.status}, status_code=202)
 

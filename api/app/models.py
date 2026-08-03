@@ -12,6 +12,7 @@ from sqlalchemy import (
     JSON,
     Boolean,
     DateTime,
+    Float,
     ForeignKey,
     Integer,
     String,
@@ -211,6 +212,11 @@ class PainPoint(Base):
     text: Mapped[str] = mapped_column(Text)
     category: Mapped[str] = mapped_column(String(32))
     source: Mapped[str] = mapped_column(String(16))  # pre_gate | floating
+    # Which theme this ended up in. Null until the room's contributions are
+    # grouped, and re-pointed if they are grouped again.
+    opportunity_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("opportunities.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     created_at: Mapped[datetime] = _created_at()
 
 
@@ -392,7 +398,45 @@ class Opportunity(Base):
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Populated by the clustering agent when it exists; null until then.
     cluster_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    # How many distinct people raised it. Every figure in the economics is
+    # multiplied by this, so it is stored rather than recounted.
+    voices: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
     created_at: Mapped[datetime] = _created_at()
+
+    economics: Mapped["EconomicsModel | None"] = relationship(
+        back_populates="opportunity", cascade="all, delete-orphan", uselist=False
+    )
+
+
+class EconomicsModel(Base):
+    """The assumptions behind one opportunity's numbers — Technical PRD §12.
+
+    Only the inputs are stored. Every figure a CXO reads is derived from these
+    at read time by services/economics.py, so a number can never disagree with
+    the assumption it was supposedly calculated from.
+    """
+
+    __tablename__ = "economics_models"
+    __table_args__ = (UniqueConstraint("opportunity_id"),)
+
+    id: Mapped[uuid.UUID] = _pk()
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), index=True
+    )
+    opportunity_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("opportunities.id", ondelete="CASCADE"), index=True
+    )
+    people_affected: Mapped[int] = mapped_column(Integer)
+    hours_each_per_week: Mapped[float] = mapped_column(Float)
+    hourly_cost: Mapped[float] = mapped_column(Float)
+    automation_potential: Mapped[float] = mapped_column(Float)
+    build_cost: Mapped[float] = mapped_column(Float)
+    run_cost_ratio: Mapped[float] = mapped_column(Float)
+    #: ai when the model seeded it, facilitator once anyone has corrected it.
+    source: Mapped[str] = mapped_column(String(16), default="ai")
+    created_at: Mapped[datetime] = _created_at()
+
+    opportunity: Mapped[Opportunity] = relationship(back_populates="economics")
 
 
 class Score(Base):

@@ -294,6 +294,17 @@ Dimension = Literal[
 ]
 
 
+class AssumptionsUpdate(BaseModel):
+    """A correction. Everything is optional — sending one field moves one number."""
+
+    people_affected: int | None = Field(default=None, ge=0, le=100_000)
+    hours_each_per_week: float | None = Field(default=None, ge=0, le=168)
+    hourly_cost: float | None = Field(default=None, ge=0, le=100_000)
+    automation_potential: float | None = Field(default=None, ge=0, le=1)
+    build_cost: float | None = Field(default=None, ge=0, le=100_000_000)
+    run_cost_ratio: float | None = Field(default=None, ge=0, le=10)
+
+
 class OpportunityCreate(BaseModel):
     title: str = Field(min_length=1, max_length=300)
     summary: str | None = None

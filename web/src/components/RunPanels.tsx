@@ -362,6 +362,14 @@ export function LabTab({
 
 // --- opportunities ----------------------------------------------------------
 
+function money(value: number): string {
+  return new Intl.NumberFormat(undefined, {
+    style: "currency",
+    currency: "GBP",
+    maximumFractionDigits: 0,
+  }).format(value);
+}
+
 export function OpportunitiesTab({
   base,
   opportunities,
@@ -378,6 +386,24 @@ export function OpportunitiesTab({
   return (
     <div className="grid gap-12 lg:grid-cols-[1fr_360px]">
       <Panel title="Ranked backlog">
+        {/* The two steps that turn what the room said into something a CXO
+            reads. Grouping can be run again as more people speak — it
+            replaces, so nothing is ever counted twice. */}
+        <div className="mb-8 flex flex-wrap items-center gap-6 border-b border-line pb-6">
+          <Button variant="ghost" onClick={() => act(() => api.post(`${base}/cluster`))}>
+            Group what the room said →
+          </Button>
+          <Button
+            variant="ghost"
+            disabled={opportunities.length === 0}
+            onClick={() => act(() => api.post(`${base}/experience/opportunities`))}
+          >
+            Build the opportunities website →
+          </Button>
+          <p className="meta text-text-mute">
+            Then publish it from Versions and the room gets a Next button.
+          </p>
+        </div>
         {opportunities.length === 0 ? (
           <p className="measure-lede text-text-mute">
             No opportunities yet. The clustering agent will create these from contributions; until
@@ -414,6 +440,28 @@ export function OpportunitiesTab({
                   <p className="measure mt-2 text-[15px] text-text-lo">
                     {opportunity.summary}
                   </p>
+                ) : null}
+                {opportunity.economics ? (
+                  <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-2">
+                    <Figure
+                      label="Costs today"
+                      value={money(opportunity.economics.cost_today)}
+                    />
+                    <Figure
+                      label="Saved a year"
+                      value={money(opportunity.economics.annual_saving)}
+                      good
+                    />
+                    <Figure
+                      label="Pays back in"
+                      value={
+                        opportunity.economics.payback_months === null
+                          ? "never"
+                          : `${Math.ceil(opportunity.economics.payback_months)} months`
+                      }
+                    />
+                    <Figure label="Voices" value={String(opportunity.voices)} />
+                  </dl>
                 ) : null}
                 {editing === opportunity.id ? (
                   <ScoreForm
@@ -517,6 +565,16 @@ function ScoreForm({
       <Button variant="ghost" className="mt-6" onClick={() => onSubmit(scores)}>
         Save scores →
       </Button>
+    </div>
+  );
+}
+
+
+function Figure({ label, value, good }: { label: string; value: string; good?: boolean }) {
+  return (
+    <div>
+      <dt className="meta uppercase text-text-mute">{label}</dt>
+      <dd className={cx("mt-1 text-[15px]", good ? "text-telemetry" : "text-text-hi")}>{value}</dd>
     </div>
   );
 }

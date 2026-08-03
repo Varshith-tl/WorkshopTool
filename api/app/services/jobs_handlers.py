@@ -18,8 +18,21 @@ from sqlalchemy.orm import Session
 
 from app.agents.base import AgentRunner
 from app.jobs import build_request
-from app.models import EditTurn, Job, ResearchField, ResearchRun, WorkshopVersion
+from app.models import (
+    EconomicsModel,
+    EditTurn,
+    Job,
+    Opportunity,
+    PainPoint,
+    ResearchField,
+    ResearchRun,
+    WorkshopVersion,
+)
+from app.services.clustering import Contribution, group
+from app.services.economics import default_assumptions
 from app.services.html_validation import HtmlValidationError, check_untrusted_html
+from app.services.opportunities import economics_for
+from app.services.opportunity_site import opportunity_site
 from app.services.versions import publish_if_first
 
 
@@ -141,11 +154,120 @@ def handle_passthrough(session: Session, job: Job, runner: AgentRunner) -> dict[
     return runner.run(build_request(job)).output
 
 
+def handle_cluster(session: Session, job: Job, runner: AgentRunner) -> dict[str, Any]:
+    """Group what the room said, and put a first number on each theme.
+
+    Regrouping replaces: the old themes and their assumptions go, contributions
+    are re-pointed. Accumulating would count a contribution twice, and every
+    figure in the proposal is multiplied by that count.
+    """
+    workshop_id = uuid.UUID(job.payload["workshop_id"])
+
+    points = list(
+        session.scalars(
+            select(PainPoint)
+            .where(PainPoint.workshop_id == workshop_id)
+            .order_by(PainPoint.created_at)
+        ).all()
+    )
+    if not points:
+        raise ValueError("There is nothing to group yet")
+
+    for old in session.scalars(
+        select(Opportunity).where(Opportunity.workshop_id == workshop_id)
+    ).all():
+        session.delete(old)
+    session.flush()
+
+    by_id = {str(p.id): p for p in points}
+    themes = group(
+        [
+            Contribution(
+                id=str(p.id),
+                text=p.text,
+                category=p.category,
+                participant_id=str(p.participant_id),
+            )
+            for p in points
+        ]
+    )
+
+    for theme in themes:
+        opportunity = Opportunity(
+            workspace_id=job.workspace_id,
+            workshop_id=workshop_id,
+            title=theme.title,
+            summary=theme.summary,
+            voices=theme.voices,
+        )
+        session.add(opportunity)
+        session.flush()
+
+        for contribution_id in theme.contributions:
+            by_id[contribution_id].opportunity_id = opportunity.id
+
+        seeded = default_assumptions(voices=theme.voices, categories=theme.categories)
+        session.add(
+            EconomicsModel(
+                workspace_id=job.workspace_id,
+                opportunity_id=opportunity.id,
+                people_affected=seeded.people_affected,
+                hours_each_per_week=seeded.hours_each_per_week,
+                hourly_cost=seeded.hourly_cost,
+                automation_potential=seeded.automation_potential,
+                build_cost=seeded.build_cost,
+                run_cost_ratio=seeded.run_cost_ratio,
+                source="ai",
+            )
+        )
+    session.flush()
+    return {"themes": len(themes), "contributions": len(points)}
+
+
+def handle_opportunity_site(
+    session: Session, job: Job, runner: AgentRunner
+) -> dict[str, Any]:
+    """Build the second website: the themes, with a calculator baked in."""
+    workshop_id = uuid.UUID(job.payload["workshop_id"])
+    opportunities = list(
+        session.scalars(
+            select(Opportunity)
+            .where(Opportunity.workshop_id == workshop_id)
+            .order_by(Opportunity.voices.desc(), Opportunity.title)
+        ).all()
+    )
+    if not opportunities:
+        raise ValueError("Group the room's contributions before building this")
+
+    themes = []
+    for opportunity in opportunities:
+        contributions = session.scalars(
+            select(PainPoint)
+            .where(PainPoint.opportunity_id == opportunity.id)
+            .order_by(PainPoint.created_at)
+        ).all()
+        themes.append(
+            {
+                "id": str(opportunity.id),
+                "title": opportunity.title,
+                "voices": opportunity.voices,
+                "contributions": [c.text for c in contributions],
+                "economics": economics_for(opportunity),
+            }
+        )
+
+    html = opportunity_site(job.payload.get("title", "The opportunities"), themes)
+    version = _store_version(session, job, html, workshop_id, "executive")
+    session.flush()
+    return {"version_id": str(version.id), "themes": len(themes)}
+
+
 HANDLERS: dict[str, Callable[[Session, Job, AgentRunner], dict[str, Any]]] = {
     "edit": handle_edit,
     "generate": handle_generate,
     "research": handle_research,
-    "cluster": handle_passthrough,
+    "cluster": handle_cluster,
+    "opportunity_site": handle_opportunity_site,
     "economics": handle_passthrough,
     "proposal": handle_passthrough,
 }
