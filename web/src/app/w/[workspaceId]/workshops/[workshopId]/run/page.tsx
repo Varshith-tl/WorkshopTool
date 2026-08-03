@@ -116,6 +116,12 @@ export default function RunConsole({
             <Stat label="Contributions" value={contributions.items.length} />
             <Stat label="Open questions" value={openQuestions.length} accent={openQuestions.length > 0} />
             <Link
+              href={`/w/${workspaceId}/workshops/${workshopId}/present`}
+              className="meta border border-line px-5 py-3 uppercase tracking-[0.14em] text-text-hi hover:border-signal hover:text-signal-ink"
+            >
+              Present →
+            </Link>
+            <Link
               href={`/w/${workspaceId}/workshops/${workshopId}/stage`}
               className="meta border border-signal bg-signal px-5 py-3 uppercase tracking-[0.14em] text-white hover:bg-signal-deep"
             >

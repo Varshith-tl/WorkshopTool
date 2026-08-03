@@ -44,7 +44,11 @@ export function AppChrome() {
       .catch(() => setWorkspace(null));
   }, [workspaceId]);
 
-  if (HIDDEN_ON.some((prefix) => pathname.startsWith(prefix)) || pathname.includes("/stage")) {
+  // Stage is the projector; Present is the laptop beside it. Both are working
+  // surfaces where the app bar would only cost vertical space — and both carry
+  // their own way back.
+  const presenting = pathname.includes("/stage") || pathname.includes("/present");
+  if (HIDDEN_ON.some((prefix) => pathname.startsWith(prefix)) || presenting) {
     return null;
   }
 

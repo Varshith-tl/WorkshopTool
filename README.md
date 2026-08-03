@@ -55,13 +55,35 @@ who gets in.
 
 ### The organizer — on the day
 
-The **run console** is a separate screen from Edit mode, because preparing a workshop and
-running one are different jobs. Five tabs — Room, Polls, Questions, AI Lab,
-Opportunities — with the live counts always on screen. Everything pushes over SSE; you
-never refresh.
+Three screens, because a facilitator is doing three different things.
 
-**Stage mode** is the projector view: arrows to move, `F` for full screen, `C` to hide
-the chrome.
+**Presenter view** (`/present`) is the laptop while you talk: the same document the room
+is looking at, with a rail beside it carrying the only things you reach for mid-sentence.
+
+```
+┌──────────────────────────────┬──── Questions · Polls · Lab ────┐
+│                              │  "How does this handle SAP?"    │
+│   the workshop document      │   Answered · Dismiss            │
+│   ← → moves it               │                                 │
+│                              │  Poll: Finance 7 · 70%          │
+│                              │   Reveal                        │
+│                              │  ── Ask the room now ──         │
+│                              │   Create and launch →           │
+└──────────────────────────────┴─────────────────────────────────┘
+```
+
+Poll counts appear here the moment someone votes — pushed, not polled — while the room
+still sees nothing. Creating a poll or an exercise here **launches it in the same press**:
+nobody writes a poll mid-session and then leaves it in draft.
+
+**Stage mode** is what the projector shows: the document and nothing else. Arrows to move,
+`F` for full screen, `C` to hide the chrome. Open it on the second display from
+**Projector ↗**.
+
+**The run console** is the desk work — five tabs (Room, Polls, Questions, AI Lab,
+Opportunities) with room to write a proper poll, triage a backlog, or read every
+contribution. Separate from Edit mode, because preparing a workshop and running one are
+different jobs.
 
 ### The attendee
 
@@ -177,8 +199,9 @@ cache.
 5. **04 Session** — write a poll and an AI Lab exercise.
 6. **Launch workshop** → copy the attendee link.
 7. Open that link in a private window. Contribute at the gate, then go in.
-8. Back in the run console: the contribution is under **Room**. Launch the poll from
-   **Polls**; the attendee sees options but no counts. **Reveal**; now they see both.
+8. Open **Present**. The document is on the left, the contribution's question on the
+   right. Launch the poll from the Polls rail — the attendee sees options but no counts,
+   while your rail fills in live as they vote. **Reveal**; now they see both.
 9. **Versions** → *Make live* on the second version. The attendee gets a **Next** button.
 10. Set **Attendee access** to *Disabled*. Within one poll cycle the attendee's screen
     says the workshop is closed.
@@ -188,7 +211,7 @@ cache.
 ## Checks
 
 ```bash
-npm --prefix web test          # 168 frontend tests
+npm --prefix web test          # 182 frontend tests
 npm --prefix web run typecheck
 npm --prefix web run lint
 uv run --directory api pytest  # 250 tests; 3 skip without Postgres
