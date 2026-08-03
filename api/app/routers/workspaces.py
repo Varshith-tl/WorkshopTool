@@ -16,6 +16,7 @@ from app.models import (
     Workspace,
 )
 from app.paging import PageDep
+from app.realtime import get_bus
 from app.schemas import (
     AdmissionUpdate,
     FacilitatorPainPoint,
@@ -200,6 +201,15 @@ def set_stage_gate(  # type: ignore[no-untyped-def]
         raise Conflict("no_analysis", "Build and publish the opportunities website first")
     workshop.stage_gate = body.gate
     session.commit()
+    # Announced, not polled for. The room finding out three seconds late that
+    # it may move is the difference between a beat and an awkward pause.
+    get_bus().publish(
+        session,
+        workspace_id=workspace.id,
+        workshop_id=workshop.id,
+        kind="stage.gate",
+        payload={"gate": workshop.stage_gate},
+    )
     return ok(_workshop_out(session, workshop))
 
 

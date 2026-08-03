@@ -299,3 +299,38 @@ def test_publishing_the_analysis_is_not_by_itself_a_next(
     client.put(f"{base}/stage-gate", json={"gate": "allowed"}, headers=headers)
 
     assert client.get("/api/v1/session/document").json()["data"]["has_next"] is True
+
+
+def test_closing_a_question_is_announced(client: TestClient, session_ctx) -> None:
+    """Every phone in the room is showing that question as open. Marking it
+    answered has to reach them, or the queue only looks right on the laptop."""
+    created = client.post("/api/v1/questions", json={"text": "Reaches the room?"}).json()["data"]
+
+    client.post(
+        f"{session_ctx['base']}/questions/{created['id']}/status",
+        json={"status": "answered"},
+        headers=session_ctx["headers"],
+    )
+
+    events = client.get(f"{session_ctx['base']}/events", headers=session_ctx["headers"]).json()[
+        "data"
+    ]
+    answered = [e for e in events["events"] if e["kind"] == "question.answered"]
+    assert answered, "the room is never told"
+    assert answered[-1]["payload"]["status"] == "answered"
+
+
+def test_dismissing_a_question_is_announced_too(client: TestClient, session_ctx) -> None:
+    """It disappears from the room's list, so they have to be told to re-read."""
+    created = client.post("/api/v1/questions", json={"text": "Off topic"}).json()["data"]
+
+    client.post(
+        f"{session_ctx['base']}/questions/{created['id']}/status",
+        json={"status": "dismissed"},
+        headers=session_ctx["headers"],
+    )
+
+    events = client.get(f"{session_ctx['base']}/events", headers=session_ctx["headers"]).json()[
+        "data"
+    ]
+    assert any(e["kind"] == "question.answered" for e in events["events"])

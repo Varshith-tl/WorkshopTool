@@ -356,6 +356,9 @@ export function subscribeToEvents(
     "exercise.activated",
     "exercise.completed",
     "opportunity.scored",
+    "exercise.updated",
+    "question.answered",
+    "stage.gate",
     "edit.requested",
   ]) {
     source.addEventListener(kind, handler as EventListener);

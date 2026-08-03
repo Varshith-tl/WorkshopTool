@@ -324,4 +324,15 @@ def set_question_status(  # type: ignore[no-untyped-def]
         raise NotFound("Question not found")
     question.status = body.status
     session.commit()
+    # Every phone in the room is showing this question. Triaging it on the
+    # laptop has to reach them, or the queue is only correct where you are
+    # standing. One event kind for both outcomes — the room re-reads the list
+    # either way, and a dismissed question leaves it entirely.
+    get_bus().publish(
+        session,
+        workspace_id=workspace.id,
+        workshop_id=workshop.id,
+        kind="question.answered",
+        payload={"question_id": str(question.id), "status": question.status},
+    )
     return ok(QuestionOut.model_validate(question))

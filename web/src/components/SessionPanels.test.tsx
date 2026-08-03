@@ -623,3 +623,94 @@ describe("the panel shell", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 });
+
+describe("the room keeps up without anyone refreshing", () => {
+  // The panels used to load once, when opened, and never again. A question
+  // asked while someone had the Ask panel open never appeared for them; a
+  // question the facilitator answered stayed marked open on every phone in
+  // the room. The server was publishing all of it — nothing was listening.
+  const LATER = [
+    ...ASKED,
+    { id: "q3", text: "Who owns invoice matching?", status: "open", created_at: "2026-08-01T10:02:00Z" },
+  ];
+
+  function twoLoads(first: unknown, second: unknown) {
+    let call = 0;
+    vi.mocked(fetch).mockImplementation((input) => {
+      const url = String(input);
+      const isList = /session\/questions/.test(url);
+      const data = isList ? (call++ === 0 ? first : second) : { id: "q9", status: "open" };
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(envelope(data)),
+      } as Response);
+    });
+  }
+
+  it("re-reads the questions when the room changes", async () => {
+    twoLoads(ASKED, LATER);
+    const { rerender } = render(
+      <ParticipantPanel panel="ask" onClose={vi.fn()} revision={0} />,
+    );
+    await screen.findByText("What about data residency?");
+
+    // A new event arrived on the participant stream.
+    rerender(<ParticipantPanel panel="ask" onClose={vi.fn()} revision={1} />);
+
+    expect(await screen.findByText("Who owns invoice matching?")).toBeInTheDocument();
+  });
+
+  it("does not re-read when nothing has happened", async () => {
+    twoLoads(ASKED, LATER);
+    const { rerender } = render(
+      <ParticipantPanel panel="ask" onClose={vi.fn()} revision={3} />,
+    );
+    await screen.findByText("What about data residency?");
+    const before = vi.mocked(fetch).mock.calls.length;
+
+    rerender(<ParticipantPanel panel="ask" onClose={vi.fn()} revision={3} />);
+
+    expect(vi.mocked(fetch).mock.calls.length).toBe(before);
+  });
+
+  it("re-reads the polls when one is released", async () => {
+    let call = 0;
+    vi.mocked(fetch).mockImplementation(() =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(envelope(call++ === 0 ? [] : [OPEN_POLL])),
+      } as Response),
+    );
+    const { rerender } = render(
+      <ParticipantPanel panel="polls" onClose={vi.fn()} revision={0} />,
+    );
+    await screen.findByText(/no polls are open/i);
+
+    rerender(<ParticipantPanel panel="polls" onClose={vi.fn()} revision={1} />);
+
+    expect(await screen.findByText("Where would AI help most?")).toBeInTheDocument();
+  });
+
+  it("re-reads the lab when the organizer corrects it", async () => {
+    let call = 0;
+    const before = [{ id: "x1", title: "Old title", instructions: "i", surface: "gemini", deep_link: "https://gemini.google.com/app", suggested_prompt: null, is_active: true }];
+    const after = [{ ...before[0], title: "Corrected title" }];
+    vi.mocked(fetch).mockImplementation(() =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(envelope(call++ === 0 ? before : after)),
+      } as Response),
+    );
+    const { rerender } = render(
+      <ParticipantPanel panel="lab" onClose={vi.fn()} revision={0} />,
+    );
+    await screen.findByText("Old title");
+
+    rerender(<ParticipantPanel panel="lab" onClose={vi.fn()} revision={1} />);
+
+    expect(await screen.findByText("Corrected title")).toBeInTheDocument();
+  });
+});

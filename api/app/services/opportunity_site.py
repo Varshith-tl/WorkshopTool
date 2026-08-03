@@ -61,8 +61,12 @@ _STYLE = """
   .row button { width:100%; text-align:left; background:none; border:0; cursor:pointer;
                 padding:20px 0; color:inherit; font:inherit; display:block; }
   .row .head { display:flex; justify-content:space-between; gap:24px; align-items:baseline; }
-  .track { position:relative; height:12px; background:var(--bar); margin-top:12px; }
-  .fill { position:absolute; inset:0 auto 0 0; background:var(--signal); opacity:.28; }
+  /* block, not the default inline: height does not apply to an inline box,
+     and the whole chart silently rendered as a plain list. */
+  .track { display:block; position:relative; height:12px; background:var(--bar);
+           margin-top:12px; }
+  .fill { display:block; position:absolute; inset:0 auto 0 0;
+          background:var(--signal); opacity:.28; }
   .row[aria-selected="true"] .fill { opacity:1; }
   .row[aria-selected="true"] h2 { color:var(--hi); }
   .scores { font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:var(--mute);

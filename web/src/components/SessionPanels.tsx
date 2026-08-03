@@ -21,12 +21,22 @@ import { Button, ErrorNote, Field, Kicker, cx, inputStyles } from "@/components/
 
 export type PanelKey = "polls" | "ask" | "lab" | "score";
 
+/**
+ * `revision` is bumped by the page every time an event lands on the
+ * participant stream. The panels used to load once, when opened, and never
+ * again: a question asked while someone had Ask open never appeared for them,
+ * a poll released mid-session only showed up if they happened to close and
+ * reopen the sheet, and a lab the organizer corrected stayed wrong on every
+ * phone. The server was publishing all of it — nothing was listening.
+ */
 export function ParticipantPanel({
   panel,
   onClose,
+  revision = 0,
 }: {
   panel: PanelKey;
   onClose: () => void;
+  revision?: number;
 }) {
   const titles: Record<PanelKey, string> = {
     polls: "Polls",
@@ -53,10 +63,10 @@ export function ParticipantPanel({
           </button>
         </div>
         <div className="mt-8">
-          {panel === "polls" ? <PollsPanel /> : null}
-          {panel === "ask" ? <AskPanel onDone={onClose} /> : null}
-          {panel === "lab" ? <LabPanel /> : null}
-          {panel === "score" ? <ScorePanel /> : null}
+          {panel === "polls" ? <PollsPanel revision={revision} /> : null}
+          {panel === "ask" ? <AskPanel onDone={onClose} revision={revision} /> : null}
+          {panel === "lab" ? <LabPanel revision={revision} /> : null}
+          {panel === "score" ? <ScorePanel revision={revision} /> : null}
         </div>
       </div>
     </div>
@@ -65,7 +75,7 @@ export function ParticipantPanel({
 
 // --- polls ------------------------------------------------------------------
 
-function PollsPanel() {
+function PollsPanel({ revision }: { revision: number }) {
   const [polls, setPolls] = useState<Poll[]>([]);
   const [voted, setVoted] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -79,9 +89,11 @@ function PollsPanel() {
 
   useEffect(() => {
     load();
+    // The stream is the fast path; the interval is the safety net for a
+    // dropped connection on a phone that went to sleep.
     const id = setInterval(load, 4000);
     return () => clearInterval(id);
-  }, [load]);
+  }, [load, revision]);
 
   async function vote(pollId: string, optionId: string) {
     setError(null);
@@ -168,7 +180,7 @@ function chosenLabel(optionId: string | undefined, poll: Poll) {
  * so the same one arrived four times. It is answered first-asked-first, so the
  * list reads top to bottom.
  */
-function AskPanel({ onDone }: { onDone: () => void }) {
+function AskPanel({ onDone, revision }: { onDone: () => void; revision: number }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -185,7 +197,7 @@ function AskPanel({ onDone }: { onDone: () => void }) {
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, revision]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -268,7 +280,7 @@ function AskPanel({ onDone }: { onDone: () => void }) {
 
 // --- lab --------------------------------------------------------------------
 
-function LabPanel() {
+function LabPanel({ revision }: { revision: number }) {
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [active, setActive] = useState<string | null>(null);
 
@@ -277,7 +289,7 @@ function LabPanel() {
       .get<Exercise[]>("/api/v1/session/exercises")
       .then(setExercises)
       .catch(() => setExercises([]));
-  }, []);
+  }, [revision]);
 
   if (exercises.length === 0) {
     return (
@@ -368,7 +380,7 @@ function ReflectionForm({ exerciseId }: { exerciseId: string }) {
 
 // --- scoring ----------------------------------------------------------------
 
-function ScorePanel() {
+function ScorePanel({ revision }: { revision: number }) {
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
   const [index, setIndex] = useState(0);
   const [scores, setScores] = useState<Record<string, number>>(
@@ -381,7 +393,7 @@ function ScorePanel() {
       .get<Opportunity[]>("/api/v1/session/opportunities")
       .then(setOpportunities)
       .catch(() => setOpportunities([]));
-  }, []);
+  }, [revision]);
 
   if (opportunities.length === 0) {
     return (

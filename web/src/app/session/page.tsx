@@ -27,6 +27,7 @@ import {
   type PainPoint,
   type PainPointCategory,
   type Participant,
+  subscribeToEvents,
 } from "@/lib/api";
 
 type Stage = "gate" | "workshop" | "closed";
@@ -63,6 +64,10 @@ export default function SessionPage() {
   // arriving late should not mean skipping the workshop.
   const [part, setPart] = useState<"presentation" | "analysis">("presentation");
   const [mine, setMine] = useState<PainPoint[]>([]);
+  // Bumped on every event the room produces. The panels read it and reload,
+  // so a question asked, a poll released or a lab corrected reaches an open
+  // panel without anyone touching their phone.
+  const [revision, setRevision] = useState(0);
 
   useEffect(() => {
     api
@@ -112,7 +117,15 @@ export default function SessionPage() {
       stopped = true;
       clearInterval(timer);
     };
-  }, [stage, part]);
+  }, [stage, part, revision]);
+
+  useEffect(() => {
+    if (stage !== "workshop") return;
+    // The server has published these all along; nothing was listening.
+    return subscribeToEvents("/api/v1/session/events/stream", () =>
+      setRevision((n) => n + 1),
+    );
+  }, [stage]);
 
   const onSubmitted = useCallback((point: PainPoint) => {
     setMine((current) => [point, ...current]);
@@ -232,7 +245,13 @@ export default function SessionPage() {
         </button>
       </nav>
 
-      {panel ? <ParticipantPanel panel={panel} onClose={() => setPanel(null)} /> : null}
+      {panel ? (
+        <ParticipantPanel
+          panel={panel}
+          onClose={() => setPanel(null)}
+          revision={revision}
+        />
+      ) : null}
 
       {captureOpen ? (
         <CaptureSheet

@@ -220,3 +220,25 @@ def test_editing_the_presentation_never_becomes_the_analysis(client: TestClient,
     after = client.get(room["base"], headers=room["headers"]).json()["data"]
     assert after["analysis_version_id"] == before["analysis_version_id"]
     assert after["live_version_id"] == primary["id"]
+
+
+def test_opening_the_gate_is_announced_to_the_room(client: TestClient, room) -> None:
+    """The room should not wait on a poll to find out it may move. Spec 15.05
+    gives this three seconds."""
+    _build_the_analysis(client, room)
+
+    _allow(client, room)
+
+    events = client.get(f"{room['base']}/events", headers=room["headers"]).json()["data"]
+    assert any(e["kind"] == "stage.gate" for e in events["events"])
+
+
+def test_closing_the_gate_is_announced_too(client: TestClient, room) -> None:
+    _build_the_analysis(client, room)
+    _allow(client, room)
+
+    client.put(f"{room['base']}/stage-gate", json={"gate": "locked"}, headers=room["headers"])
+
+    events = client.get(f"{room['base']}/events", headers=room["headers"]).json()["data"]
+    gates = [e for e in events["events"] if e["kind"] == "stage.gate"]
+    assert gates[-1]["payload"]["gate"] == "locked"

@@ -6,10 +6,38 @@ generates the frontend's TypeScript types via `npm run gen:api`.
 
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from urllib.parse import urlparse
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    EmailStr,
+    Field,
+    field_validator,
+    model_validator,
+)
+
+
+def _stripped(value: object) -> object:
+    """Strip before anything else looks at it.
+
+    `min_length=1` counts characters, not content, so every free-text field
+    accepted a string of spaces. That is not cosmetic: a whitespace
+    contribution becomes a row in the backlog, gets grouped, counts towards a
+    theme's total and can end up as the theme's own title. Stripping first
+    means the length check measures the thing a person actually typed.
+
+    It also collapses "  invoice matching  " and "invoice matching" into one
+    string, so the same contribution submitted twice does not group as two.
+    """
+    return value.strip() if isinstance(value, str) else value
+
+
+#: Free text that has to contain something. Use this rather than `str` for
+#: anything a person types.
+Text = Annotated[str, BeforeValidator(_stripped)]
 
 PainPointCategory = Literal[
     "pain_point",
@@ -27,7 +55,7 @@ class ORMModel(BaseModel):
 
 
 class WorkspaceCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=200)
+    name: Text = Field(min_length=1, max_length=200)
 
 
 class WorkspaceOut(ORMModel):
@@ -45,7 +73,7 @@ Admission = Literal["scheduled", "enabled", "disabled"]
 
 
 class WorkshopCreate(BaseModel):
-    title: str = Field(min_length=1, max_length=300)
+    title: Text = Field(min_length=1, max_length=300)
     scheduled_at: datetime | None = None
     duration_minutes: int | None = Field(default=None, ge=15, le=600)
     origin: WorkshopOrigin = "new"
@@ -136,7 +164,7 @@ class VersionOut(ORMModel):
 
 class JoinRequest(BaseModel):
     join_code: str = Field(min_length=6, max_length=6)
-    name: str = Field(min_length=1, max_length=200)
+    name: Text = Field(min_length=1, max_length=200)
     email: EmailStr
 
 
@@ -149,7 +177,7 @@ class ParticipantOut(ORMModel):
 
 
 class PainPointCreate(BaseModel):
-    text: str = Field(min_length=1, max_length=2000)
+    text: Text = Field(min_length=1, max_length=2000)
     category: PainPointCategory
     source: Literal["pre_gate", "floating"] = "floating"
 
@@ -158,7 +186,7 @@ class FacilitatorPainPoint(BaseModel):
     """Written down on the room's behalf. No `source` — the route decides it,
     because a client that could claim `pre_gate` could claim to be a person."""
 
-    text: str = Field(min_length=1, max_length=2000)
+    text: Text = Field(min_length=1, max_length=2000)
     category: PainPointCategory
 
 
@@ -192,9 +220,18 @@ class EventFeed(BaseModel):
 
 
 class PollCreate(BaseModel):
-    question: str = Field(min_length=1, max_length=500)
+    question: Text = Field(min_length=1, max_length=500)
     # Two options is the floor: a one-option poll is not a question.
-    options: list[str] = Field(min_length=2, max_length=8)
+    options: list[Text] = Field(min_length=2, max_length=8)
+
+    @field_validator("options")
+    @classmethod
+    def _every_option_says_something(cls, value: list[str]) -> list[str]:
+        # The list length is checked before this, so two options where one is
+        # blank would otherwise pass as a one-option poll in disguise.
+        if any(not option for option in value):
+            raise ValueError("every option needs a label")
+        return value
 
 
 class PollOptionOut(ORMModel):
@@ -231,7 +268,7 @@ QuestionStatus = Literal["open", "answered", "dismissed"]
 
 
 class QuestionCreate(BaseModel):
-    text: str = Field(min_length=1, max_length=1000)
+    text: Text = Field(min_length=1, max_length=1000)
 
 
 class QuestionStatusUpdate(BaseModel):
@@ -260,10 +297,10 @@ ALLOWED_LAB_HOSTS = (
 
 
 class ExerciseCreate(BaseModel):
-    title: str = Field(min_length=1, max_length=300)
-    instructions: str = Field(min_length=1)
+    title: Text = Field(min_length=1, max_length=300)
+    instructions: Text = Field(min_length=1)
     surface: LabSurface
-    deep_link: str = Field(min_length=1, max_length=1000)
+    deep_link: Text = Field(min_length=1, max_length=1000)
     suggested_prompt: str | None = None
 
     @field_validator("deep_link")
@@ -289,8 +326,8 @@ class ExerciseOut(ORMModel):
 
 
 class ReflectionCreate(BaseModel):
-    what_i_tried: str = Field(min_length=1, max_length=4000)
-    what_i_noticed: str = Field(min_length=1, max_length=4000)
+    what_i_tried: Text = Field(min_length=1, max_length=4000)
+    what_i_noticed: Text = Field(min_length=1, max_length=4000)
     where_it_applies: str | None = Field(default=None, max_length=4000)
 
 
@@ -336,7 +373,7 @@ class AssumptionsUpdate(BaseModel):
 
 
 class OpportunityCreate(BaseModel):
-    title: str = Field(min_length=1, max_length=300)
+    title: Text = Field(min_length=1, max_length=300)
     summary: str | None = None
 
 
@@ -387,7 +424,7 @@ class InvitationOut(ORMModel):
 
 class AcceptInvitation(BaseModel):
     token: str = Field(min_length=10)
-    name: str = Field(min_length=1, max_length=200)
+    name: Text = Field(min_length=1, max_length=200)
 
 
 class CloseWorkshop(BaseModel):
@@ -410,7 +447,7 @@ class ResearchSeed(BaseModel):
 
 
 class ResearchFieldUpdate(BaseModel):
-    value: str = Field(min_length=1)
+    value: Text = Field(min_length=1)
 
 
 class ResearchFieldOut(ORMModel):
@@ -425,7 +462,7 @@ class ResearchFieldOut(ORMModel):
 
 class EditRequest(BaseModel):
     version_id: uuid.UUID
-    instruction: str = Field(min_length=1, max_length=2000)
+    instruction: Text = Field(min_length=1, max_length=2000)
 
     @field_validator("instruction")
     @classmethod
@@ -459,7 +496,7 @@ class JobOut(ORMModel):
 
 
 class FocusUpdate(BaseModel):
-    focus: str = Field(min_length=1, max_length=4000)
+    focus: Text = Field(min_length=1, max_length=4000)
 
     @field_validator("focus")
     @classmethod
@@ -479,8 +516,8 @@ class FocusUpdate(BaseModel):
 class PastedSource(BaseModel):
     """Pasted text is material like any other — it lands beside the uploads."""
 
-    title: str = Field(min_length=1, max_length=200)
-    text: str = Field(min_length=1, max_length=200_000)
+    title: Text = Field(min_length=1, max_length=200)
+    text: Text = Field(min_length=1, max_length=200_000)
 
 
 class SetupState(BaseModel):
