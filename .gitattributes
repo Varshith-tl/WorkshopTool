@@ -1,0 +1,4 @@
+# docker-entrypoint.sh is executed by /bin/sh in a Linux container. A CRLF
+# checkout on Windows makes it fail with an unreadable error, so pin the ending.
+*.sh text eol=lf
+Dockerfile text eol=lf
