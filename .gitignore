@@ -1,0 +1,30 @@
+# node / next
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+
+# python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# env
+.env
+.env.*
+!.env.example
+
+# session artifacts
+docs/sessions/*.log
+docs/sessions/_token-ledger.jsonl
+docs/sessions/*_*.md
+
+# os / editor
+.DS_Store
+Thumbs.db
+
+# local dev database
+api/dev.db
