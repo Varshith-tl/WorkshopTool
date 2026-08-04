@@ -47,6 +47,10 @@ services:
       # The content service's own https URL — a DIFFERENT host from the API.
       - key: CONTENT_ORIGIN
         sync: false
+      # Your staff email. Seeded on boot because there is no sign-up yet, and
+      # an email with no user row is rejected by get_current_user.
+      - key: SEED_DEV_EMAIL
+        sync: false
 
   # The content host. Serves AI-authored workshop HTML on its own origin, with
   # no session auth and no cookies. Separate hostname is the security boundary,

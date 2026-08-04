@@ -16,6 +16,13 @@ export DATABASE_URL
 if [ "$RUN_MIGRATIONS" = "1" ]; then
     echo "running migrations..."
     alembic upgrade head
+
+    # Migrations create tables, not people. Until Google SSO lands there is no
+    # sign-up, so a hosted database with no user row rejects every organizer
+    # request — and a free-tier host gives you no shell to fix it from.
+    if [ -n "$SEED_DEV_EMAIL" ]; then
+        python scripts/seed_dev.py
+    fi
 fi
 
 exec uvicorn "${APP_MODULE:-app.main:app}" --host 0.0.0.0 --port "${PORT:-8000}"

@@ -5,6 +5,7 @@
 Reads DATABASE_URL like the app does. Safe to re-run.
 """
 
+import os
 import sys
 from pathlib import Path
 
@@ -17,7 +18,11 @@ from app.config import get_settings  # noqa: E402
 from app.db import Base, get_engine  # noqa: E402
 from app.models import User  # noqa: E402
 
-DEV_EMAIL = "purna@tilicho.in"
+# A deployed database has no users, and `get_current_user` refuses an email it
+# cannot find — so without this the first organizer request 401s on a hosted
+# environment with no shell to fix it from.
+DEV_EMAIL = os.environ.get("SEED_DEV_EMAIL") or "purna@tilicho.in"
+DEV_NAME = os.environ.get("SEED_DEV_NAME") or "Purna Chandra Rao"
 
 
 def main() -> None:
@@ -26,7 +31,7 @@ def main() -> None:
     with Session(engine) as session:
         user = session.scalar(select(User).where(User.email == DEV_EMAIL))
         if user is None:
-            session.add(User(email=DEV_EMAIL, name="Purna Chandra Rao"))
+            session.add(User(email=DEV_EMAIL, name=DEV_NAME))
             session.commit()
             print(f"created dev user {DEV_EMAIL}")
         else:
