@@ -13,7 +13,7 @@
     "gen:api": "openapi-typescript http://localhost:8000/openapi.json -o src/lib/api/types.gen.ts"
   },
   "dependencies": {
-    "next": "15.5.4",
+    "next": "15.5.22",
     "react": "19.1.1",
     "react-dom": "19.1.1"
   },
@@ -28,7 +28,7 @@
     "@types/react-dom": "^19.0.3",
     "@vitejs/plugin-react": "^4.7.0",
     "eslint": "^9.18.0",
-    "eslint-config-next": "15.5.4",
+    "eslint-config-next": "15.5.22",
     "jsdom": "^25.0.1",
     "openapi-typescript": "^7.5.2",
     "postcss": "^8.5.1",
