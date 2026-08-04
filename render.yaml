@@ -1,0 +1,70 @@
+# Render blueprint — the two Python services and the database.
+# The Next.js frontend is NOT here; it lives on Vercel and reaches the API
+# through a rewrite in web/next.config.ts.
+#
+# Deploy: Render dashboard → New → Blueprint → pick this repo.
+# Render will prompt for the two values marked `sync: false`.
+
+databases:
+  - name: workshop-db
+    databaseName: workshop
+    user: workshop
+    plan: free
+
+services:
+  # The API. Owns the schema, so it is the only service that migrates.
+  - type: web
+    name: workshop-api
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./api/Dockerfile
+    dockerContext: ./api
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: workshop-db
+          property: connectionString
+      - key: APP_MODULE
+        value: app.main:app
+      - key: RUN_MIGRATIONS
+        value: "1"
+      - key: COOKIE_SECURE
+        value: "true"
+      # Google SSO is not built yet. Leave this on to use the product at all,
+      # and understand what it means: the API trusts a header for staff
+      # identity. Turn it off the moment SSO lands.
+      - key: ALLOW_DEV_HEADER_AUTH
+        value: "true"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: WORKER_SECRET
+        generateValue: true
+      # Your Vercel production URL, e.g. https://workshoptool-mu.vercel.app
+      - key: CORS_ORIGINS
+        sync: false
+      # The content service's own https URL — a DIFFERENT host from the API.
+      - key: CONTENT_ORIGIN
+        sync: false
+
+  # The content host. Serves AI-authored workshop HTML on its own origin, with
+  # no session auth and no cookies. Separate hostname is the security boundary,
+  # not a deployment convenience.
+  - type: web
+    name: workshop-content
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./api/Dockerfile
+    dockerContext: ./api
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: workshop-db
+          property: connectionString
+      - key: APP_MODULE
+        value: app.content:app
+      # The API migrates. This one must not race it.
+      - key: RUN_MIGRATIONS
+        value: "0"
