@@ -76,3 +76,13 @@ services:
       # The API migrates. This one must not race it.
       - key: RUN_MIGRATIONS
         value: "0"
+      # Content tokens are an HMAC over (version id, expiry) keyed on
+      # SESSION_SECRET. The API signs, this service verifies, so the two must
+      # hold the identical key — copied from the API rather than generated,
+      # because a second `generateValue` here would be a different key and
+      # every document link would be refused.
+      - key: SESSION_SECRET
+        fromService:
+          name: workshop-api
+          type: web
+          envVarKey: SESSION_SECRET

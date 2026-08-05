@@ -26,6 +26,7 @@ dev = [
     # this exists so LISTEN/NOTIFY and migrations are exercised on the real
     # engine rather than SQLite.
     "pgserver>=0.1.4",
+    "pyyaml>=6.0.3",
 ]
 
 [tool.pytest.ini_options]
