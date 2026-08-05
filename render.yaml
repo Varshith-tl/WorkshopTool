@@ -3,13 +3,17 @@
 # through a rewrite in web/next.config.ts.
 #
 # Deploy: Render dashboard → New → Blueprint → pick this repo.
-# Render will prompt for the two values marked `sync: false`.
-
-databases:
-  - name: workshop-db
-    databaseName: workshop
-    user: workshop
-    plan: free
+# Render will prompt for every value marked `sync: false`.
+#
+# The database is Neon, not Render. Render's free Postgres expires; Neon's free
+# tier does not, and it is the same Postgres either way. Nothing here creates a
+# database, so `DATABASE_URL` is a prompted value rather than a `fromDatabase`
+# binding — a binding would overwrite the Neon URL on every blueprint sync.
+#
+# Use Neon's DIRECT connection string, not the `-pooler` one. The pooler is
+# pgbouncer in transaction mode, which cannot carry LISTEN; see the note in
+# app/realtime.py. Two small services open far fewer connections than the
+# direct endpoint allows, so pooling buys nothing and costs a live constraint.
 
 services:
   # The API. Owns the schema, so it is the only service that migrates.
@@ -22,10 +26,11 @@ services:
     dockerContext: ./api
     healthCheckPath: /health
     envVars:
+      # Neon direct connection string, e.g.
+      # postgresql://user:pass@ep-xxx.us-west-2.aws.neon.tech/workshop?sslmode=require
+      # docker-entrypoint.sh rewrites the scheme to postgresql+psycopg://.
       - key: DATABASE_URL
-        fromDatabase:
-          name: workshop-db
-          property: connectionString
+        sync: false
       - key: APP_MODULE
         value: app.main:app
       - key: RUN_MIGRATIONS
@@ -63,10 +68,9 @@ services:
     dockerfilePath: ./api/Dockerfile
     dockerContext: ./api
     envVars:
+      # The same Neon database as workshop-api — paste the identical string.
       - key: DATABASE_URL
-        fromDatabase:
-          name: workshop-db
-          property: connectionString
+        sync: false
       - key: APP_MODULE
         value: app.content:app
       # The API migrates. This one must not race it.
